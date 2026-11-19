@@ -12,7 +12,7 @@ import sqlite3
 from contextlib import contextmanager
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import notifications
 from .scrub import clean
@@ -730,6 +730,12 @@ def attempts_of(conn: sqlite3.Connection, task_id: int) -> list[sqlite3.Row]:
     return conn.execute("SELECT * FROM attempts WHERE task_id = ? ORDER BY id DESC", (task_id,)).fetchall()
 
 
+def attempts_of_worker(conn: sqlite3.Connection, worker_id: int, limit: int = 8) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT a.*, t.type, t.title, t.video_id, p.name AS podcast_name FROM attempts a JOIN tasks t ON t.id = a.task_id "
+        "JOIN podcasts p ON p.id = t.podcast_id WHERE a.worker_id = ? ORDER BY a.id DESC LIMIT ?", (worker_id, limit)).fetchall()
+
+
 def counts(conn: sqlite3.Connection) -> dict:
     """Task counts for the dashboard: per state, and the open downloads."""
     by_state = {r["state"]: r["n"] for r in conn.execute("SELECT state, COUNT(*) AS n FROM tasks GROUP BY state")}
@@ -737,6 +743,16 @@ def counts(conn: sqlite3.Connection) -> dict:
     return {"pending": by_state.get("pending", 0), "claimed": by_state.get("claimed", 0),
             "paused": by_state.get("paused", 0), "done": by_state.get("done", 0), "closed": by_state.get("closed", 0),
             "open_downloads": open_downloads}
+
+
+def done_per_day(conn: sqlite3.Connection, days: int = 30, today: date | None = None) -> list[int]:
+    """Tasks finished per UTC day, oldest first, for the last ``days`` days (zeros included)."""
+    end = today or utcnow().date()
+    start = end - timedelta(days=days - 1)
+    per_day = {r["d"]: r["n"] for r in conn.execute(
+        "SELECT substr(finished_at, 1, 10) AS d, COUNT(*) AS n FROM tasks WHERE state = 'done' AND finished_at >= ? GROUP BY d",
+        (start.isoformat(),))}
+    return [per_day.get((start + timedelta(days=i)).isoformat(), 0) for i in range(days)]
 
 
 def recent_errors(conn: sqlite3.Connection, limit: int = 5) -> list[sqlite3.Row]:

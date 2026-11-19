@@ -193,3 +193,47 @@ def ytdlp_age_days(tools: dict[str, str], today: date | None = None) -> int | No
     except ValueError:
         return None
     return ((today or datetime.now(timezone.utc).date()) - released).days
+
+
+# Display states of a worker, first match wins (see health()). tone: crit / warn / ok / neutral.
+STATES = {
+    "inactive": ("Inactive", "neutral", 3), "offline": ("✖ Offline", "crit", 0), "blocked": ("⚠ Paused (bot_check)", "warn", 1),
+    "outdated": ("⚠ Update needed", "warn", 1), "working": ("● Working", "ok", 2), "idle": ("○ Idle", "neutral", 3),
+    "never": ("Never connected", "neutral", 3),
+}
+PROBLEM_STATES = ("offline", "blocked", "outdated")
+WARN_USED_FRACTION = 0.9
+
+
+def health(row: sqlite3.Row, online_seconds: int, server_version: str, working: bool = False,
+           moment: datetime | None = None) -> str:
+    """The one status every view shows: inactive, offline, blocked, outdated, working, idle or never."""
+    base = status(row, online_seconds, moment)
+    if base in ("inactive", "never"):
+        return base
+    if base == "offline":
+        return "offline"
+    stamp = _stamp(moment)
+    if row["download_blocked_until"] and row["download_blocked_until"] > stamp:
+        return "blocked"
+    age = ytdlp_age_days(tools_of(row), (moment or now()).date())
+    if version_differs(row["version"], server_version) or (age is not None and age > YTDLP_OLD_DAYS):
+        return "outdated"
+    return "working" if working else "idle"
+
+
+def resource_warnings(device: dict) -> list[str]:
+    """Extra warning lines for a worker whose disk or memory is nearly full (not separate states)."""
+    out = []
+    total, free = device.get("disk_total_mb"), device.get("disk_free_mb")
+    if total and free is not None and 1 - free / total >= WARN_USED_FRACTION:
+        out.append(f"Disk {round(100 * (1 - free / total))} % full")
+    total, free = device.get("mem_total_mb"), device.get("mem_available_mb")
+    if total and free is not None and 1 - free / total >= WARN_USED_FRACTION:
+        out.append(f"Memory {round(100 * (1 - free / total))} % used")
+    return out
+
+
+def problem_count(conn: sqlite3.Connection, online_seconds: int, server_version: str) -> int:
+    """Workers that are offline, paused or outdated: the number on the navigation badge and in the banner."""
+    return sum(1 for row in list_all(conn) if health(row, online_seconds, server_version) in PROBLEM_STATES)

@@ -41,13 +41,13 @@ def days(n=30, end=date(2026, 11, 5)):
 def test_column_chart_marks_follow_the_specs():
     values = [0, 5, 10] + [3] * 27
     svg = str(charts.column_chart(days(), values, label="Downloads", unit="downloads"))
-    assert svg.count('class="bar"') == 29                       # zero days draw no bar
+    assert svg.count('class="bar') == 29                       # zero days draw no bar
     assert svg.count('class="grid"') == 2 and svg.count('class="axis"') == 1   # hairline, solid, no dashes
     assert "dasharray" not in svg and "stroke-dash" not in svg
     # bars are at most 24 px thick and keep a 2 px gap
     slot = charts.PLOT_W / 30
     assert charts.MAX_BAR >= min(charts.MAX_BAR, slot - charts.GAP) and slot - charts.GAP < 24
-    paths = re.findall(r'class="bar" data-i="\d+" d="([^"]+)"', svg)
+    paths = re.findall(r'class="bar(?: last)?" data-i="\d+" d="([^"]+)"', svg)
     assert all(" a" in p and p.startswith("M") for p in paths)  # rounded data end
     assert 'role="img"' in svg and 'aria-label="Downloads"' in svg and 'tabindex="0"' in svg
     assert 'fill="none" pointer-events="all"' in svg           # hit layer covers the plot
@@ -56,9 +56,9 @@ def test_column_chart_marks_follow_the_specs():
 
 def test_column_chart_all_zero_and_single_value():
     svg = str(charts.column_chart(days(), [0] * 30, label="x", unit="u"))
-    assert 'class="bar"' not in svg and "<svg" in svg
+    assert 'class="bar' not in svg and "<svg" in svg
     one = str(charts.column_chart(days(), [0] * 29 + [1], label="x", unit="u"))
-    assert one.count('class="bar"') == 1
+    assert one.count('class="bar') == 1
 
 
 def test_bar_never_exceeds_plot_area():
