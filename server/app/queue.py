@@ -14,7 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
-from . import notifications
+from . import live, notifications
 from .scrub import clean
 from .workers import TIME_FORMAT
 
@@ -85,12 +85,17 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# What the admin UI shows about tasks: the live regions to refresh after any task change.
+QUEUE_TOPICS = ("queue", "tasks", "errors", "workers", "wdetail", "banner", "nav", "events", "kpi")
+
+
 @contextmanager
 def transaction(conn: sqlite3.Connection):
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield
         conn.execute("COMMIT")
+        live.publish(*QUEUE_TOPICS)
     except BaseException:
         if conn.in_transaction:
             conn.execute("ROLLBACK")

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import episodes, queue, settings
+from . import episodes, live, queue, settings
 from .db import connect
 from .workers import TIME_FORMAT
 
@@ -133,6 +133,7 @@ def delete_files(conn: sqlite3.Connection, media_dir: Path, podcast_id: str, vid
                      "WHERE podcast_id = ? AND video_id = ?", (now.strftime(TIME_FORMAT), podcast_id, video_id))
         conn.execute("INSERT INTO retention_log (at, podcast_id, video_id, title, reason, files, bytes) VALUES (?, ?, ?, ?, ?, ?, ?)",
                      (now.strftime(TIME_FORMAT), podcast_id, video_id, row["title"], reason, len(paths), freed))
+        live.publish("events", "kpi")
     for path in paths:
         try:
             path.unlink()

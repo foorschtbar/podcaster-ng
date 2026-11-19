@@ -9,7 +9,7 @@ import logging
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from . import settings, telegram
+from . import live, settings, telegram
 from .db import connect
 from .workers import TIME_FORMAT
 
@@ -27,6 +27,8 @@ def enqueue(conn: sqlite3.Connection, kind: str, key: str, text: str, now: datet
     now = now or datetime.now(timezone.utc)
     cur = conn.execute("INSERT OR IGNORE INTO notifications (key, kind, text, created_at) VALUES (?, ?, ?, ?)",
                        (key, kind, text, _ts(now)))
+    if cur.rowcount == 1:
+        live.publish("events")
     return cur.rowcount == 1
 
 
@@ -61,6 +63,8 @@ def deliver_pending(conn: sqlite3.Connection, now: datetime | None = None,
             conn.execute("UPDATE notifications SET status = 'sent', attempts = attempts + 1, sent_at = ?, last_error = '' WHERE id = ?",
                          (_ts(now), row["id"]))
             result["sent"] += 1
+    if result["sent"] or result["failed"] or result["skipped"]:
+        live.publish("events")
     return result
 
 

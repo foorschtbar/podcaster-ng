@@ -313,6 +313,17 @@ def test_a_worker_without_details_still_renders(ui):
     assert "homesrv01" in html and "Debian" not in html and "kernel" not in html
 
 
+def test_the_cards_are_a_live_region_and_a_fragment(ui):
+    assert 'data-live="workers"' in page(ui)
+    part = page(ui, "/fragments/workers")
+    assert part.lstrip().startswith('<div class="wgrid">') and "<html" not in part and "homesrv01" in part
+
+
+def test_the_cards_need_login(tmp_path):
+    with TestClient(create_app(make_config(tmp_path)), base_url="https://testserver", follow_redirects=False) as anon:
+        assert anon.get("/fragments/workers").status_code == 303
+
+
 def test_device_text_is_escaped_on_the_page(ui):
     conn = connect(ui.db)
     workers.record_device(conn, ui.worker["id"], {"os": "<script>alert(1)</script>"})

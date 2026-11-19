@@ -7,6 +7,7 @@ import secrets
 import sqlite3
 from datetime import date, datetime, timezone
 
+from . import live
 from .scrub import clean
 from .validate import parse_int
 
@@ -96,6 +97,7 @@ def update(conn: sqlite3.Connection, worker_id: int, data: dict) -> bool:
 def set_active(conn: sqlite3.Connection, worker_id: int, active: bool) -> bool:
     cur = conn.execute("UPDATE workers SET active = ?, updated_at = ? WHERE id = ?",
                        (int(active), _stamp(), worker_id))
+    live.publish("workers", "wdetail", "banner", "nav")
     return cur.rowcount == 1
 
 
@@ -108,7 +110,9 @@ def regenerate_token(conn: sqlite3.Connection, worker_id: int) -> str | None:
 
 
 def delete(conn: sqlite3.Connection, worker_id: int) -> bool:
-    return conn.execute("DELETE FROM workers WHERE id = ?", (worker_id,)).rowcount == 1
+    deleted = conn.execute("DELETE FROM workers WHERE id = ?", (worker_id,)).rowcount == 1
+    live.publish("workers", "wdetail", "banner", "nav")
+    return deleted
 
 
 def find_by_token(conn: sqlite3.Connection, token: str) -> sqlite3.Row | None:
@@ -120,6 +124,7 @@ def touch(conn: sqlite3.Connection, worker_id: int, moment: datetime | None = No
         conn.execute("UPDATE workers SET last_seen = ? WHERE id = ?", (_stamp(moment), worker_id))
     else:
         conn.execute("UPDATE workers SET last_seen = ?, last_ip = ? WHERE id = ?", (_stamp(moment), ip[:45], worker_id))
+    live.publish("workers", "wdetail", "banner", "nav")
 
 
 def record_device(conn: sqlite3.Connection, worker_id: int, device: dict, moment: datetime | None = None) -> None:

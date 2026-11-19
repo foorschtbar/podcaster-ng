@@ -12,7 +12,7 @@ from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 
-from . import packages, queue, settings
+from . import live, packages, queue, settings
 from .app_groups import OTHER
 from .db import connect
 
@@ -35,6 +35,7 @@ def record_hit(conn: sqlite3.Connection, *, day: date, podcast_id: str, episode_
         "ON CONFLICT (day, podcast_id, COALESCE(episode_id, ''), kind, app_group) "
         "DO UPDATE SET count = count + excluded.count, bytes = bytes + excluded.bytes",
         (day.isoformat(), podcast_id, episode_id, kind, app_group, count, nbytes))
+    live.publish("kpi")
 
 
 def episode_for_file(conn: sqlite3.Connection, podcast_id: str, audio_file: str) -> str | None:

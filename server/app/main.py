@@ -21,7 +21,7 @@ from .migrations import migrate
 from .public import router as public_router
 from .routes import router as admin_router
 from .scheduler import scheduler_loop
-from . import stats
+from . import fragments, live, stats
 from .stats import prune_loop
 from .worker_api import router as worker_router
 from .web import CsrfError, LoginRequired, NotConfigured, locked_response
@@ -41,6 +41,7 @@ def create_app(config: Config | None = None, limiter: LoginLimiter | None = None
             log.warning("ADMIN_USER/ADMIN_PASSWORD not set: admin UI is locked")
         log.info("PodcasterNG server %s started", __version__)
         await run_in_threadpool(stats.cleanup_staging_once, config.db_path, config.staging_dir)  # stale uploads
+        live.broker.start(lambda topic, query: fragments.render_fragment(config, topic, query))
         background = [asyncio.create_task(prune_loop(config.db_path, staging_dir=config.staging_dir))]
         if config.run_scheduler:
             background.append(asyncio.create_task(scheduler_loop(
@@ -49,6 +50,7 @@ def create_app(config: Config | None = None, limiter: LoginLimiter | None = None
         try:
             yield
         finally:
+            await live.broker.stop()
             for task in background:
                 task.cancel()
             for task in background:
@@ -97,6 +99,7 @@ def create_app(config: Config | None = None, limiter: LoginLimiter | None = None
     app.include_router(public_router)
     app.include_router(worker_router)
     app.include_router(admin_router)
+    app.include_router(live.router)
     # Outermost last: the hit counter sees every request, the security headers every response.
     app.add_middleware(HitCounter, db_path=config.db_path)
     app.add_middleware(BodyLimit)
