@@ -1,0 +1,9 @@
+{% for e in rows %}
+<{{ 'a' if e.link else 'div' }} class="li"{% if e.link %} href="{{ e.link }}"{% endif %}>
+  <span class="t">{{ e.subject }}</span>
+  <span class="pill {{ 'ok' if e.level == 'ok' else ('crit' if e.level == 'bad' else ('warn' if e.level == 'warn' else '')) }}">{{ e.what }}</span>
+  <span class="m"><span>{{ e.at | until }}</span>{% if e.podcast_name %}<span>{{ e.podcast_name }}</span>{% endif %}{% if e.detail %}<span>{{ e.detail }}</span>{% endif %}</span>
+</{{ 'a' if e.link else 'div' }}>
+{% else %}
+<p class="empty">No events{% if kind or podcast %} match the filter{% endif %}.</p>
+{% endfor %}

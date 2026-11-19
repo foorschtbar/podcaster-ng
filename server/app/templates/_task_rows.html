@@ -1,0 +1,10 @@
+{% for t in tasks %}
+<a class="li" href="/tasks/{{ t.id }}">
+  <span class="t">#{{ t.id }} {{ 'Download' if t.type == 'download' else 'Scan' }}{% if t.type == 'download' %} · {{ t.title or t.video_id }}{% else %} · {{ t.podcast_name }}{% endif %}</span>
+  <span class="pill {{ {'claimed': 'ok', 'done': 'ok', 'paused': 'warn'}.get(t.state, '') }}">{{ {'claimed': '● running', 'done': '✔ done', 'paused': '⚠ paused', 'pending': 'pending', 'closed': 'closed'}.get(t.state, t.state) }}</span>
+  <span class="m">{% if t.type == 'download' %}<span>{{ t.podcast_name }}</span>{% endif %}{% if t.worker_name %}<span>{{ t.worker_name }}</span>{% endif %}<span>{{ t.attempt_count }} attempt(s){% if t.failures %}, {{ t.failures }} failed{% endif %}</span>{% if t.not_before and t.state == 'pending' %}<span>waits until {{ t.not_before | until }}</span>{% endif %}<span>{{ t.updated_at | until }}</span></span>
+  {% if t.state == 'paused' and t.pause_reason %}<span class="m"><span>Paused: {{ t.pause_reason }}</span></span>{% endif %}
+</a>
+{% else %}
+<p class="empty">No tasks{% if state or podcast or type %} match the filter{% endif %}.</p>
+{% endfor %}

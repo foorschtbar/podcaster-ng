@@ -1,0 +1,66 @@
+{# Worker detail (live topic "wdetail"): no forms, they sit on the edit page. #}
+{% set act = c.activity %}
+<div class="stack">
+  <div class="head"><h1>{{ w.name }}</h1><span class="pill {{ {'crit': 'crit', 'warn': 'warn', 'ok': 'ok'}.get(c.tone, '') }}">{{ c.label }}</span><span class="muted small">Tier {{ w.tier }}</span></div>
+  <section class="card" aria-labelledby="now-h">
+    <h2 id="now-h">Now</h2>
+    <div class="stack">
+      {% if c.problem %}<div class="alert {{ 'warn' if c.problem[1] == 'warn' else '' }}">{{ c.problem[0] }}</div>{% endif %}
+      {% for line in c.warnings %}<div class="alert warn">{{ line }}</div>{% endfor %}
+      {% if act.current %}
+        {% set t = act.current %}
+        <div class="taskbox">
+          <div>{{ '🔎 Scan' if t.type == 'scan' else '⬇ Download' }} <a href="/tasks/{{ t.id }}">{{ t.podcast_name }}{% if t.type == 'download' %} · {{ t.title or t.video_id }}{% endif %}</a></div>
+          {% if t.progress %}<div class="muted small">{{ t.progress }}{% if t.since %} · since {{ t.since | until }}{% endif %}</div>{% endif %}
+          {% if c.percent is not none %}<progress class="bar" max="100" value="{{ c.percent }}" aria-label="Progress">{{ c.percent }}%</progress>{% endif %}
+        </div>
+      {% elif c.state == 'idle' %}<p class="muted">Online and waiting for tasks.</p>
+      {% elif c.state == 'offline' %}<p class="muted">Not seen for {{ c.seen | ago if c.seen is not none else 'a long time' }}; check the machine and the network.</p>
+      {% elif c.state == 'inactive' %}<p class="muted">Deactivated: this worker receives no tasks.</p>
+      {% elif c.state == 'never' %}<p class="muted">Has not connected yet. Start the worker with its token.</p>{% endif %}
+    </div>
+  </section>
+  <section class="card" aria-labelledby="dev-h">
+    <h2 id="dev-h">Device</h2>
+    <dl class="f">
+      {% if d.os or d.kernel or d.arch %}<dt>System</dt><dd>{{ [d.os, d.kernel and ('kernel ' ~ d.kernel), d.arch] | select | join(' · ') }}</dd>{% endif %}
+      {% if w.last_ip or d.local_ip %}<dt>Address</dt><dd>{% if w.last_ip %}{{ w.last_ip }} <span class="muted">(seen by the server)</span>{% endif %}{% if d.local_ip and d.local_ip != w.last_ip %}{% if w.last_ip %}<br>{% endif %}{{ d.local_ip }} <span class="muted">(local)</span>{% endif %}</dd>{% endif %}
+      <dt>Worker</dt><dd>{{ w.version or '–' }}{% if c.version_differs %} <span class="pill warn">⚠ server runs {{ c.server_version }}</span>{% endif %}</dd>
+      {% if c.tools %}<dt>Tools</dt><dd>{% for name, version in c.tools.items() %}{{ name }} {{ version }}{% if name == 'yt-dlp' and c.ytdlp_age %} <span class="pill warn">⚠ {{ c.ytdlp_age }} days old</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+      {% if d.uptime_s is defined %}<dt>Uptime</dt><dd>{{ d.uptime_s | span }}</dd>{% endif %}
+      {% if c.rate is not none %}<dt>Success, 7 days</dt><dd>{{ c.rate }} %</dd>{% endif %}
+      <dt>Last seen</dt><dd>{{ c.seen | seen }}</dd>
+    </dl>
+  </section>
+  {% if d.mem_total_mb or d.disk_total_mb or d.load1 is defined %}
+  <section class="card" aria-labelledby="res-h">
+    <h2 id="res-h">Resources</h2>
+    <div class="stack">
+      {% if d.load1 is defined %}<div class="small">CPU load {{ d.load1 }}{% if d.cpus is defined %} on {{ d.cpus | round(1) | string | replace('.0', '') }} core(s){% endif %}</div>{% endif %}
+      {% if mem_used is not none %}<div><div class="small">Memory: {{ d.mem_available_mb | size_mb }} free of {{ d.mem_total_mb | size_mb }}</div>{{ meter(mem_used) }}</div>{% endif %}
+      {% if disk_used is not none %}<div><div class="small">Disk: {{ d.disk_free_mb | size_mb }} free of {{ d.disk_total_mb | size_mb }}</div>{{ meter(disk_used) }}</div>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+<div class="stack">
+  <section class="card flat" aria-labelledby="att-h">
+    <div class="pad"><h2 id="att-h">Latest attempts</h2></div>
+    <div class="list">
+      {% for a in attempts %}
+      <a class="li" href="/tasks/{{ a.task_id }}">
+        <span class="t">#{{ a.task_id }} {{ a.type }} · {{ (a.title or a.video_id) if a.type == 'download' else a.podcast_name }}</span>
+        <span class="pill {{ 'ok' if a.result == 'ok' else ('crit' if a.result in ('failed', 'lease_expired') else '') }}">{{ a.result or 'running' }}</span>
+        <span class="m"><span>{{ (a.ended_at or a.started_at) | until }}</span>{% if a.error_class %}<span>{{ a.error_class }}</span>{% endif %}</span>
+      </a>
+      {% else %}<p class="empty">No attempts yet.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="card" aria-labelledby="cfg-h">
+    <h2 id="cfg-h">Configuration</h2>
+    <div class="stack">
+      <dl class="f"><dt>Name</dt><dd>{{ w.name }}</dd><dt>Tier</dt><dd>{{ w.tier }}</dd><dt>Active</dt><dd>{{ 'yes' if w.active else 'no' }}</dd></dl>
+      <div class="acts"><a class="btn sec" href="/workers/{{ w.id }}/edit">Edit…</a></div>
+    </div>
+  </section>
+</div>

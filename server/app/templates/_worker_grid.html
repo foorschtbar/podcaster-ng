@@ -1,0 +1,2 @@
+{% if not cards %}<p class="muted">{% if show %}No workers match.{% else %}No workers yet. <a href="/workers/new">Create one</a>.{% endif %}</p>{% endif %}
+<div class="wgrid">{% for c in cards %}{% include "_worker_card.html" %}{% endfor %}</div>

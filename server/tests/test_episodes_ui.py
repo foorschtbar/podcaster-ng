@@ -58,7 +58,7 @@ def test_list_filters_totals_and_paging(c):
 def test_detail_shows_files_with_sizes_and_missing_ones(c):
     (c.config.media_dir / "abgt" / "Episode 3.webp").unlink()
     page = c.get("/episodes/abgt/vid003").text
-    assert "Episode 3.m4a" in page and "10 B" in page and "missing on disk" in page
+    assert "Episode 3.m4a" in page and "10 B" in page and "missing" in page
     assert c.get("/episodes/abgt/unknown").status_code == 404
     assert c.get("/episodes/Bad Slug/x").status_code == 422
 

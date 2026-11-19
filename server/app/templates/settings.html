@@ -1,14 +1,21 @@
 {% extends "base.html" %}
 {% from "_forms.html" import field %}
 {% block title %}Settings – PodcasterNG{% endblock %}
+{% block head %}<script src="/static/tabs.js" defer></script>{% endblock %}
 {% block content %}
-  <h1>Settings</h1>
+  <div class="head"><h1>Settings</h1></div>
   {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
   {% if notice_error %}<p class="error" role="alert">{{ notice_error }}</p>{% endif %}
   {% if errors %}<p class="error" role="alert">Please fix the marked fields. Nothing was saved.</p>{% endif %}
-  <form method="post" action="/settings" class="card">
+  <form method="post" action="/settings" class="stack" id="settings-form" data-start="{{ start_tab or '' }}">
     <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
+    <nav class="chips tabs-nav" role="tablist" aria-label="Settings sections">
+      {% for group, fields in groups %}<a class="chip" role="tab" href="#tab-{{ group | lower | replace(' ', '-') }}" data-tab="{{ group | lower | replace(' ', '-') }}" aria-current="false">{{ group }}</a>{% endfor %}
+      <a class="chip" role="tab" href="#tab-import" data-tab="import" aria-current="false">Import</a>
+    </nav>
     {% for group, fields in groups %}
+    {% set gid = group | lower | replace(' ', '-') %}
+    <section class="card stack tab-panel" id="tab-{{ gid }}" data-panel="{{ gid }}" aria-label="{{ group }}">
       <h2>{{ group }}</h2>
       {% for f in fields %}
         {% if f.kind == 'secret' %}
@@ -28,32 +35,31 @@
                    numeric=(f.kind == 'int')) }}
         {% endif %}
       {% endfor %}
+      {% if group == 'Telegram' %}
+      <h3>Link a chat and test</h3>
+      <p class="muted small">These buttons use the <em>saved</em> token and chat id. Press Save first after changing the token.</p>
+      {% if secrets_set.telegram_token %}
+        <p class="muted small">Create the link, open it in Telegram and press <em>Start</em>, then link the chat.</p>
+        <div class="acts">
+          <button type="submit" class="sec" formaction="/settings/telegram-link" formnovalidate>{{ 'Create a new link' if link_url else 'Create link to the bot' }}</button>
+          <button type="submit" class="sec" formaction="/settings/telegram-test" formnovalidate>Send test message</button>
+        </div>
+        {% if link_url %}
+        <p>Open <a href="{{ link_url }}" target="_blank" rel="noopener noreferrer">t.me/{{ bot_name }}</a> and press <em>Start</em>, then:</p>
+        <div class="acts"><button type="submit" formaction="/settings/telegram-link/check" formnovalidate>I pressed Start – link the chat</button></div>
+        {% endif %}
+      {% else %}
+        <p class="muted small">Enter the bot token above (from @BotFather) and save to link a chat.</p>
+        <div class="acts"><button type="submit" class="sec" formaction="/settings/telegram-test" formnovalidate>Send test message</button></div>
+      {% endif %}
+      {% endif %}
+    </section>
     {% endfor %}
-    <button type="submit">Save settings</button>
+    <section class="card stack tab-panel" id="tab-import" data-panel="import" aria-label="Import">
+      <h2>Import</h2>
+      <p class="muted">Take over podcasts and episodes from the old Podcaster.</p>
+      <div class="acts"><a class="btn sec" href="/settings/import">Import assistant…</a></div>
+    </section>
+    <div class="savebar" id="settings-save"><button type="submit">Save settings</button></div>
   </form>
-  <h2 id="telegram">Telegram</h2>
-  {% if secrets_set.telegram_token %}
-  <p class="muted small">Save the bot token first, then link your chat: create the link, open it in Telegram and press <em>Start</em>.</p>
-  <form method="post" action="/settings/telegram-link">
-    <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
-    <button type="submit" class="secondary">{{ 'Create a new link' if link_url else 'Create link to the bot' }}</button>
-  </form>
-  {% if link_url %}
-  <p>Open <a href="{{ link_url }}" target="_blank" rel="noopener noreferrer">t.me/{{ bot_name }}</a> and press <em>Start</em>, then:</p>
-  <form method="post" action="/settings/telegram-link/check">
-    <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
-    <button type="submit">I pressed Start – link the chat</button>
-  </form>
-  {% endif %}
-  {% else %}
-  <p class="muted small">Enter the bot token above (from @BotFather) and save to link a chat.</p>
-  {% endif %}
-  <p class="muted small">Sends a message with the <em>saved</em> token and chat id.</p>
-  <form method="post" action="/settings/telegram-test">
-    <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
-    <button type="submit" class="secondary">Send test message</button>
-  </form>
-  <h2>Import</h2>
-  <p class="muted">Take over podcasts and episodes from the old Podcaster.</p>
-  <p><a class="btn secondary" href="/settings/import">Import assistant…</a></p>
 {% endblock %}

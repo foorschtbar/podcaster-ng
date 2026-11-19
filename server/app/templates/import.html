@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Import assistant – PodcasterNG{% endblock %}
 {% block content %}
-  <h1>Import assistant</h1>
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/settings">Settings</a> › <span>Import assistant</span></nav>
+  <div class="head"><h1>Import assistant</h1></div>
   <p class="muted">Takes over podcasts, episodes and known videos from the old Podcaster. The old files are only read, never changed.</p>
   {% include "_import_status.html" %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
@@ -25,16 +26,15 @@
   {% endif %}
 
   {% if plan %}
-    <h2>Dry run</h2>
-    <div class="card">
+    <div class="card stack"><h2>Dry run</h2>
       <p><strong>{{ plan.podcasts | length }}</strong> podcast(s), <strong>{{ plan.episode_count }}</strong> episode(s) with files
          ({{ plan.total_size | human_size }}), <strong>{{ plan.known_count }}</strong> known video(s) without files.</p>
       {% if plan.base_url %}<p class="small muted">Base URL in the old config: <code>{{ plan.base_url }}</code></p>{% endif %}
       {% if plan.interval_min %}<p class="small muted">Scan interval in the old config: {{ plan.interval_min }} min (becomes the default).</p>{% endif %}
       {% for p in plan.podcasts %}
-        <div class="item">
+        <div>
           <strong>{{ p.name }}</strong> <code>{{ p.id }}</code>
-          <span class="badge {{ 'off' if p.exists else 'on' }}">{{ 'exists, episodes are added' if p.exists else 'new' }}</span>
+          <span class="pill {{ 'acc' if not p.exists }}">{{ 'exists, episodes are added' if p.exists else 'new' }}</span>
           <div class="muted small">{{ p.episodes | length }} episodes ({{ p.size | human_size }}), {{ p.known_ids | length }} known only
             {% if p.no_square %}· {{ p.no_square }} without square thumbnail (original is used){% endif %}
             {% if p.chapters_to_generate %}· {{ p.chapters_to_generate }} chapters file(s) will be generated{% endif %}</div>
@@ -42,8 +42,8 @@
       {% endfor %}
     </div>
     {% if plan.problems %}
-      <h2>Problems ({{ plan.problems_total }})</h2>
-      <ul class="small">{% for p in plan.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+      <section class="card"><h2>Problems ({{ plan.problems_total }})</h2>
+      <ul class="small">{% for p in plan.problems %}<li>{{ p }}</li>{% endfor %}</ul></section>
     {% endif %}
     <form method="post" action="/settings/import/run" class="card">
       <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
@@ -56,5 +56,5 @@
       <button type="submit">Import now</button>
     </form>
   {% endif %}
-  <p><a class="btn secondary" href="/settings">Back to settings</a></p>
+  
 {% endblock %}

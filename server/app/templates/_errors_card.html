@@ -1,0 +1,13 @@
+{# Latest failed attempts (live topic "errors"). #}
+<h2>Latest errors</h2>
+{% if recent_errors %}
+<div class="list">
+  {% for e in recent_errors %}
+  <a class="li" href="/tasks/{{ e.task_id }}">
+    <span class="t">#{{ e.task_id }} {{ e.type }}</span><span class="pill crit">{{ e.error_class or e.result }}</span>
+    <span class="m"><span>{{ e.worker_name or 'worker deleted' }}</span><span>{{ e.ended_at | until }}</span></span>
+    {% if e.error_text %}<span class="m">{{ e.error_text }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% else %}<p class="muted small">No errors so far.</p>{% endif %}

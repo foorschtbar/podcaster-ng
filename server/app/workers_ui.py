@@ -1,9 +1,14 @@
 """Admin UI: workers (create, edit, activate, regenerate token, delete)."""
 
+import re
+import time
+
 from fastapi import Depends, Path, Request
 from fastapi.responses import HTMLResponse
+from markupsafe import Markup, escape
 
 from . import __version__, queue, settings, workers
+from .tasks_ui import until
 from .web import Session, db, env_defaults, protected, redirect, render, require_session, templates
 
 FLASH = {"updated": "Worker saved.", "activated": "Worker activated.", "deactivated": "Worker deactivated.",
@@ -26,6 +31,17 @@ def ago(seconds) -> str:
 
 
 templates.env.filters["ago"] = ago
+
+
+def seen_tag(seconds) -> Markup:
+    """'3 s ago' as a <time> element the browser keeps ticking (live.js); the text inside is only the first paint."""
+    if seconds is None:
+        return Markup("never")
+    epoch = int(time.time() - seconds)
+    return Markup(f'<time data-ago="{epoch}">{escape(ago(seconds))}</time>')
+
+
+templates.env.filters["seen"] = seen_tag
 
 
 def size_mb(mb) -> str:
@@ -59,19 +75,89 @@ def _old_ytdlp(tools: dict) -> int | None:
     return age if age is not None and age > workers.YTDLP_OLD_DAYS else None
 
 
-def worker_cards(conn, defaults: dict) -> list[dict]:
-    """Workers with their computed status; also used by the dashboard."""
+PERCENT = re.compile(r"(\d{1,3})\s*%")
+
+
+def progress_percent(text: str | None) -> int | None:
+    """A percentage in the task's free-text progress ('uploading audio 40%'), else None."""
+    match = PERCENT.search(text or "")
+    return min(100, int(match.group(1))) if match else None
+
+
+def _problem(card: dict) -> tuple[str, str] | None:
+    """The one-line reason shown on a card for its state: (text, 'crit' | 'warn')."""
+    state, row = card["state"], card["row"]
+    if state == "offline":
+        return (f"Offline, last seen {ago(card['seen'])}" if card["seen"] is not None else "Offline"), "crit"
+    if state == "blocked":
+        return f"bot_check, downloads paused until {card['blocked_until'][11:16]} UTC ({until(card['blocked_until'])}); scans continue", "warn"
+    if state == "outdated":
+        parts = []
+        if card["version_differs"]:
+            parts.append(f"version {row['version']} differs from the server ({card['server_version']})")
+        if card["ytdlp_age"]:
+            parts.append(f"yt-dlp is {card['ytdlp_age']} days old")
+        return "; ".join(parts) + ": update the worker's image", "warn"
+    return None
+
+
+def worker_cards(conn, defaults: dict, show: str | None = None) -> list[dict]:
+    """Workers with their display state, sorted problems first; also used by the dashboard.
+
+    ``show`` filters: 'problems', 'working' or 'idle' (anything else: all).
+    """
     online = defaults["worker_online_seconds"]
-    cards = []
+    now = queue.ts(queue.utcnow())
     busy = queue.activity(conn)
+    rates = {r["name"]: r for r in queue.error_stats(conn)["workers"]}
+    cards = []
     for row in workers.list_all(conn):
-        cards.append({"row": row, "status": workers.status(row, online), "seen": workers.seconds_since_seen(row),
-                      "capabilities": workers.capabilities_of(row), "tools": workers.tools_of(row),
-                      "device": workers.device_of(row), "activity": busy.get(row["id"], {"current": None, "last": None}),
-                      "version_differs": workers.version_differs(row["version"], __version__),
-                      "ytdlp_age": _old_ytdlp(workers.tools_of(row)),
-                      "blocked_until": row["download_blocked_until"] if (row["download_blocked_until"] or "") > queue.ts(queue.utcnow()) else None})
+        act = busy.get(row["id"], {"current": None, "last": None})
+        state = workers.health(row, online, __version__, working=bool(act["current"]))
+        label, tone, order = workers.STATES[state]
+        device = workers.device_of(row)
+        done = rates.get(row["name"])
+        card = {"row": row, "status": workers.status(row, online), "state": state, "label": label, "tone": tone,
+                "order": order, "seen": workers.seconds_since_seen(row), "capabilities": workers.capabilities_of(row),
+                "tools": workers.tools_of(row), "device": device, "activity": act, "server_version": __version__,
+                "version_differs": workers.version_differs(row["version"], __version__),
+                "ytdlp_age": _old_ytdlp(workers.tools_of(row)), "warnings": workers.resource_warnings(device),
+                "blocked_until": row["download_blocked_until"] if (row["download_blocked_until"] or "") > now else None,
+                "percent": progress_percent(act["current"]["progress"]) if act["current"] else None,
+                "rate": round(100 * done["ok"] / (done["ok"] + done["failed"])) if done and (done["ok"] + done["failed"]) else None}
+        card["problem"] = _problem(card)
+        cards.append(card)
+    cards.sort(key=lambda c: (c["order"], c["row"]["tier"], c["row"]["name"].lower()))
+    if show == "problems":
+        cards = [c for c in cards if c["state"] in workers.PROBLEM_STATES]
+    elif show in ("working", "idle"):
+        cards = [c for c in cards if c["state"] == show]
     return cards
+
+
+def worker_summary(cards: list[dict]) -> dict:
+    """Counts for headings and the banner."""
+    problems = [c for c in cards if c["state"] in workers.PROBLEM_STATES]
+    return {"total": len(cards), "online": sum(1 for c in cards if c["status"] == "online"),
+            "working": sum(1 for c in cards if c["state"] == "working"), "problems": problems,
+            "worst": "crit" if any(c["tone"] == "crit" for c in problems) else "warn" if problems else "ok"}
+
+
+def detail_context(conn, defaults: dict, worker_id) -> dict | None:
+    """What the worker detail page and its live region show; None if there is no such worker."""
+    if not str(worker_id).isdigit() or not 1 <= int(worker_id) <= 2**31 - 1:
+        return None
+    row = workers.get(conn, int(worker_id))
+    if not row:
+        return None
+    card = next(c for c in worker_cards(conn, defaults) if c["row"]["id"] == row["id"])
+    d = card["device"]
+    def used(total, free):
+        return (1 - free / total) if total and free is not None else None
+    return {"c": card, "w": row, "d": d, "attempts": queue.attempts_of_worker(conn, row["id"]),
+            "mem_used": used(d.get("mem_total_mb"), d.get("mem_available_mb")),
+            "disk_used": used(d.get("disk_total_mb"), d.get("disk_free_mb")),
+            "online_seconds": defaults["worker_online_seconds"]}
 
 
 def _values(row) -> dict:
@@ -102,21 +188,18 @@ def _token_page(request, session, worker, token: str, *, created: bool):
 
 
 @protected.get("/workers", response_class=HTMLResponse, include_in_schema=False)
-def worker_list(request: Request, msg: str | None = None, session: Session = Depends(require_session)):
+def worker_list(request: Request, msg: str | None = None, show: str | None = None,
+                session: Session = Depends(require_session)):
+    show = show if show in ("problems", "working", "idle") else None
     with db(request) as conn:
         defaults = settings.get_all(conn, env_defaults(request))
-        cards = worker_cards(conn, defaults)
-    return render(request, "workers.html", session, active="workers", title="Workers", cards=cards,
-                  online_seconds=defaults["worker_online_seconds"], flash=FLASH.get(msg or ""), server_version=__version__)
-
-
-@protected.get("/workers/cards", response_class=HTMLResponse, include_in_schema=False)
-def worker_cards_partial(request: Request, session: Session = Depends(require_session)):
-    """Only the cards, for the page's live refresh."""
-    with db(request) as conn:
-        defaults = settings.get_all(conn, env_defaults(request))
-        cards = worker_cards(conn, defaults)
-    return render(request, "_worker_cards.html", session, cards=cards, server_version=__version__)
+        everything = worker_cards(conn, defaults)
+    cards = [c for c in everything if show is None or (c["state"] in workers.PROBLEM_STATES if show == "problems" else c["state"] == show)]
+    summary = worker_summary(everything)
+    counts = {"": len(everything), "problems": len(summary["problems"]), "working": summary["working"],
+              "idle": sum(1 for c in everything if c["state"] == "idle")}
+    return render(request, "workers.html", session, active="workers", title="Workers", cards=cards, summary=summary,
+                  show=show, counts=counts, online_seconds=defaults["worker_online_seconds"], flash=FLASH.get(msg or ""))
 
 
 @protected.get("/workers/new", response_class=HTMLResponse, include_in_schema=False)
@@ -146,6 +229,16 @@ async def worker_create(request: Request, session: Session = Depends(require_ses
 
 
 @protected.get("/workers/{worker_id}", response_class=HTMLResponse, include_in_schema=False)
+def worker_detail(request: Request, worker_id: int = ID, msg: str | None = None, session: Session = Depends(require_session)):
+    with db(request) as conn:
+        ctx = detail_context(conn, settings.get_all(conn, env_defaults(request)), worker_id)
+    if not ctx:
+        return _not_found(request, session)
+    return render(request, "worker_detail.html", session, active="workers", title=ctx["w"]["name"],
+                  flash=FLASH.get(msg or ""), **ctx)
+
+
+@protected.get("/workers/{worker_id}/edit", response_class=HTMLResponse, include_in_schema=False)
 def worker_edit(request: Request, worker_id: int = ID, session: Session = Depends(require_session)):
     with db(request) as conn:
         row = workers.get(conn, worker_id)

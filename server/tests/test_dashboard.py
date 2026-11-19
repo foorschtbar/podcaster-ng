@@ -85,8 +85,8 @@ def test_chart_data_attribute_is_escaped_json():
 def test_empty_database_renders(c):
     r = c.get("/dashboard")
     assert r.status_code == 200
-    for text in ("Downloads per day", "Feed requests per day", "Top episodes", "No downloads in the last 30 days",
-                 "Disk space", "No podcasts yet", "No workers yet", "Table view"):
+    for text in ("Downloads, 7 days", "Feed requests, 7 days", "Top episodes", "No downloads in the last 30 days",
+                 "Free disk", "No podcasts yet", "No workers yet", "Table view"):
         assert text in r.text, text
     assert "col-chart" in r.text and "/static/dashboard.js" in r.text
 
@@ -102,7 +102,7 @@ def test_populated_database_renders_and_shows_numbers(c):
     for group in ("Apple Podcasts", "Overcast", "Pocket Casts"):
         assert group in r.text
     assert "Downloads by app" in r.text and "Feed requests by app" in r.text
-    assert r.text.count('class="bar"') > 30
+    assert r.text.count('class="bar') > 20
     assert "40 episodes" in r.text and "ABGT" in r.text          # storage per podcast
     assert "peak" in r.text
     assert re.search(r"<th scope=\"row\">\d{4}-\d{2}-\d{2}</th>", r.text)  # table view twin
@@ -118,9 +118,9 @@ def test_values_in_page_match_the_database(c):
                      count=7, nbytes=70)
     conn.close()
     html = c.get("/dashboard").text
-    assert re.search(r"Downloads, last 30 days</div><div class=\"tile-value\">40<", html)
-    assert re.search(r"Feed requests, last 30 days</div><div class=\"tile-value\">7<", html)
-    assert "Transferred, last 30 days</div><div class=\"tile-value\">4.0 KB" in html
+    assert re.search(r"Downloads, 7 days</span><span class=\"v\">40<", html)
+    assert re.search(r"Feed requests, 7 days</span><span class=\"v\">7<", html)
+    assert "Transferred, 7 days</span><span class=\"v\">4.0 KB" in html
     assert "peak 10" in html
 
 

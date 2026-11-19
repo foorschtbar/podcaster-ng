@@ -228,11 +228,11 @@ def test_session_secret_from_env(tmp_path):
 
 def test_pages_are_mobile_ready_and_escaped(client):
     r = client.get("/login")
-    assert 'name="viewport" content="width=device-width, initial-scale=1"' in r.text
+    assert 'name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"' in r.text
     assert "/static/style.css" in r.text
     do_login(client)
     html = client.get("/tasks").text
-    assert html.count('aria-current="page"') == 1
+    assert html.count('aria-current="page"') == 2   # sidebar and bottom tabs: one of them is visible
     assert "htmx.min.js" in html
     css = client.get("/static/style.css").text
     assert "prefers-color-scheme: dark" in css

@@ -281,9 +281,9 @@ def test_the_page_shows_device_details_and_the_addresses(ui):
     workers.touch(conn, ui.worker["id"], ip="203.0.113.9")
     conn.close()
     html = page(ui)
-    for expected in ("Debian GNU/Linux 13 (trixie)", "kernel 6.8.0", "x86_64", "homesrv01", "4 core(s)", "load 0.42",
+    for expected in ("Debian GNU/Linux 13 (trixie)", "kernel 6.8.0", "x86_64", "4 core(s)", "load 0.42",
                      "8.8 GB free of 15.6 GB", "117 GB free of 488 GB", "203.0.113.9", "seen by the server", "192.168.1.20",
-                     "(local)", "3 days", "Reported"):
+                     "(local)", "3 days"):
         assert expected in html, expected
 
 
@@ -294,7 +294,7 @@ def test_the_page_shows_idle_and_the_last_task(ui):
     queue.fail(conn, got.task["id"], ui.worker["id"], "bot_check", "blocked")
     conn.close()
     html = page(ui)
-    assert "idle" in html and "download failed (bot_check)" in html and "Group Therapy 700" in html
+    assert "Waits for tasks" in html and "download failed (bot_check)" in html and "Group Therapy 700" in html
 
 
 def test_the_page_shows_what_a_worker_is_working_on(ui):
@@ -304,29 +304,18 @@ def test_the_page_shows_what_a_worker_is_working_on(ui):
     conn.execute("UPDATE tasks SET progress = 'downloading 42%' WHERE id = ?", (got.task["id"],))
     conn.close()
     html = page(ui)
-    assert "working" in html and "Downloading" in html and "Group Therapy 701" in html and "downloading 42%" in html
-    assert f'/tasks/{got.task["id"]}' in html and "idle" not in html
+    assert "Working" in html and "Download" in html and "Group Therapy 701" in html and "downloading 42%" in html
+    assert f'/tasks/{got.task["id"]}' in html and "Waits for tasks" not in html and 'value="42"' in html
 
 
 def test_a_worker_without_details_still_renders(ui):
     html = page(ui)
-    assert "homesrv01" in html and "<dl" not in html
-
-
-def test_the_cards_refresh_by_themselves(ui):
-    assert 'hx-get="/workers/cards"' in page(ui) and 'hx-trigger="every 10s"' in page(ui)
-    part = page(ui, "/workers/cards")
-    assert part.lstrip().startswith('<div id="worker-cards"') and "<html" not in part and "homesrv01" in part
-
-
-def test_the_cards_need_login(tmp_path):
-    with TestClient(create_app(make_config(tmp_path)), base_url="https://testserver", follow_redirects=False) as anon:
-        assert anon.get("/workers/cards").status_code == 303
+    assert "homesrv01" in html and "Debian" not in html and "kernel" not in html
 
 
 def test_device_text_is_escaped_on_the_page(ui):
     conn = connect(ui.db)
-    workers.record_device(conn, ui.worker["id"], {"hostname": "<script>alert(1)</script>"})
+    workers.record_device(conn, ui.worker["id"], {"os": "<script>alert(1)</script>"})
     conn.close()
     assert "<script>alert(1)</script>" not in page(ui) and "&lt;script&gt;" in page(ui)
 

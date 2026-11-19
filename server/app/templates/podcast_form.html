@@ -2,7 +2,8 @@
 {% from "_forms.html" import field %}
 {% block title %}{{ title }} – PodcasterNG{% endblock %}
 {% block content %}
-  <h1>{{ title }}</h1>
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/podcasts">Podcasts</a> › <span>{{ title }}</span></nav>
+  <div class="head"><h1>{{ title }}</h1></div>
   {% if errors %}<p class="error" role="alert">Please fix the marked fields. Nothing was saved.</p>{% endif %}
   <form method="post" action="{{ '/podcasts' if creating else '/podcasts/' ~ podcast_id }}" class="card" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
@@ -33,6 +34,8 @@
     {{ field('scan_interval_min', 'Scan interval (minutes)', v.scan_interval_min, errors.scan_interval_min, 'Empty: default (' ~ defaults.scan_interval_min ~ ').', numeric=True) }}
     {{ field('scan_depth', 'Scan depth (latest videos)', v.scan_depth, errors.scan_depth, numeric=True, required=True) }}
 
+    <details class="more"{% if errors.pause_min_s or errors.pause_max_s or errors.downloads_per_hour or errors.keep_last or errors.max_age_days %} open{% endif %}>
+    <summary>Pacing and retention</summary>
     <h2>Pacing</h2>
     <p class="muted small">Empty fields use the defaults from Settings. A worker's own limit still caps these values.</p>
     {{ field('pause_min_s', 'Pause between videos, min (seconds)', v.pause_min_s, errors.pause_min_s, 'Default: ' ~ defaults.pause_min_s, numeric=True) }}
@@ -44,29 +47,28 @@
     {{ field('keep_last', 'Keep last episodes', v.keep_last, errors.keep_last, 'Default: ' ~ (defaults.keep_last or 'all'), numeric=True) }}
     {{ field('max_age_days', 'Delete episodes older than (days)', v.max_age_days, errors.max_age_days, 'Default: ' ~ (defaults.max_age_days or 'no limit'), numeric=True) }}
 
-    <button type="submit">{{ 'Create podcast' if creating else 'Save' }}</button>
+    </details>
+    <div class="savebar">
+      <a class="btn sec" href="/podcasts">Cancel</a>
+      <button type="submit">{{ 'Create podcast' if creating else 'Save' }}</button>
+    </div>
   </form>
   {% if not creating %}
-  <h2>Retention</h2>
+  <section class="card"><h2>Retention</h2>
   <p class="small">{% if retention_plan.candidates %}With the current rules a run would delete <strong>{{ retention_plan.candidates | length }}</strong> episode(s) and free <strong>{{ retention_plan.bytes | human_size }}</strong>.{% elif retention_plan.keep_last or retention_plan.max_age_days %}With the current rules nothing would be deleted.{% else %}No retention rule: all episodes are kept.{% endif %}
-    <a href="/retention?podcast={{ podcast_id }}">Preview and run…</a> · <a href="/episodes?podcast={{ podcast_id }}">All episodes</a></p>
-  <h2>Newest episodes</h2>
-  {% if not recent %}<p class="muted">No episodes with files yet.</p>{% endif %}
+    <a href="/retention?podcast={{ podcast_id }}">Preview and run…</a> · <a href="/episodes?podcast={{ podcast_id }}">All episodes</a></p></section>
+  <section class="card flat"><div class="pad"><h2>Newest episodes</h2></div>
+  {% if not recent %}<p class="empty">No episodes with files yet.</p>{% endif %}
   {% for e in recent %}
-  <div class="card item">
-    <div class="item-head"><strong>{{ e.title }}</strong><span class="badge {{ 'on' if e.state == 'available' else 'off' }}">{{ e.state }}</span></div>
-    <div class="muted small">{{ e.published_at or '–' }} · {{ e.size_bytes | human_size }}{% if e.duration_s %} · {{ (e.duration_s // 60) }} min{% endif %}</div>
-  </div>
-  {% endfor %}
+  <a class="li" href="/episodes/{{ e.podcast_id }}/{{ e.video_id }}"><span class="t">{{ e.title }}</span><span class="pill {{ 'ok' if e.state == 'available' }}">{{ e.state }}</span>
+    <span class="m"><span>{{ e.published_at or '–' }}</span><span>{{ e.size_bytes | human_size }}</span>{% if e.duration_s %}<span>{{ (e.duration_s // 60) }} min</span>{% endif %}</span></a>
+  {% endfor %}</section>
   {% endif %}
   {% if not creating and v.image_url %}
   <form method="post" action="/podcasts/{{ podcast_id }}/cover/refresh">
     <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
-    <button type="submit" class="secondary">Fetch the cover image again</button>
+    <button type="submit" class="sec">Fetch the cover image again</button>
   </form>
   {% endif %}
-  <p class="actions">
-    <a class="btn secondary" href="/podcasts">Cancel</a>
-    {% if not creating %}<a class="btn danger" href="/podcasts/{{ podcast_id }}/delete">Delete…</a>{% endif %}
-  </p>
+  {% if not creating %}<section class="card"><h2>Danger zone</h2><div class="acts"><a class="btn dng" href="/podcasts/{{ podcast_id }}/delete">Delete…</a></div></section>{% endif %}
 {% endblock %}

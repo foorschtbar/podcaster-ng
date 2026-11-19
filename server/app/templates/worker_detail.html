@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ w.name }} – PodcasterNG{% endblock %}
+{% block content %}
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/workers">Workers</a> › <span>{{ w.name }}</span></nav>
+  {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
+  <div class="grid3" data-live="wdetail" data-q="id={{ w.id }}">{% include "_worker_detail.html" %}</div>
+{% endblock %}

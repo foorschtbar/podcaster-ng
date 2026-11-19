@@ -1,0 +1,27 @@
+{# Key figures and the trend chart (live topic "kpi"). #}
+{% macro delta(d) -%}
+  {% if d.pct is none %}<span class="muted">no previous week</span>
+  {% elif d.pct >= 0 %}<span class="up">▲ +{{ d.pct }} %</span> vs previous week
+  {% else %}<span class="down">▼ {{ d.pct }} %</span> vs previous week{% endif %}
+{%- endmacro %}
+<section aria-label="Key figures" class="kpis">
+  <div class="card kpi"><span class="l">Downloads, 7 days</span><span class="v">{{ '{:,}'.format(totals.week_file) }}</span><span class="d">{{ delta(deltas.file) }}</span>{{ sparks.file }}</div>
+  <div class="card kpi"><span class="l">Feed requests, 7 days</span><span class="v">{{ '{:,}'.format(totals.week_feed) }}</span><span class="d">{{ delta(deltas.feed) }}</span>{{ sparks.feed }}</div>
+  <div class="card kpi"><span class="l">Transferred, 7 days</span><span class="v">{{ totals.week_bytes | human_size }}</span><span class="d">{{ delta(deltas.bytes) }}</span>{{ sparks.bytes }}</div>
+  <div class="card kpi">
+    <span class="l">Free disk</span>
+    {% if storage.disk %}<span class="v">{{ storage.disk.free | human_size }}</span>{{ meter(disk_used_fraction) }}
+      <span class="d">{{ (disk_used_fraction * 100) | round | int }} % used{% if disk_used_fraction >= 0.95 %} · <span class="down">✖ critically low</span>{% elif disk_used_fraction >= 0.85 %} · <span class="down">⚠ running low</span>{% endif %}</span>
+    {% else %}<span class="v">–</span><span class="d">not available</span>{% endif %}
+    <span class="d">{{ '{:,}'.format(storage.total_episodes) }} episodes · {{ storage.total_size | human_size }}</span>
+  </div>
+  <div class="card kpi wide"><span class="l">Queue</span><span class="v">{{ queue.pending + queue.claimed + queue.paused }}</span>
+    <span class="d">{{ queue.pending }} pending · {{ queue.claimed }} running · {{ queue.paused }} paused</span>{{ sparks.queue }}</div>
+</section>
+<section class="card" aria-labelledby="trend-h">
+  <div class="sechead"><h2 id="trend-h">Last {{ days }} days</h2>
+    <span class="seg" role="group" aria-label="Metric">{% for key, label in metrics.items() %}<a href="/dashboard?metric={{ key }}" data-metric="{{ key }}" aria-current="{{ 'true' if key == metric else 'false' }}">{{ label }}</a>{% endfor %}</span>
+  </div>
+  <p class="small muted m0">{{ '{:,}'.format(chart_total) }} {{ metrics[metric] | lower }}{% if peak %} · peak {{ '{:,}'.format(peak.file) }} on {{ peak.day.strftime('%-d %b') }}{% endif %}</p>
+  <div class="plot">{{ chart }}<div class="tip" role="status" hidden></div></div>
+</section>

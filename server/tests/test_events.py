@@ -59,7 +59,7 @@ def test_paging(c):
         c.conn.execute("INSERT INTO retention_log (at, podcast_id, video_id, title, reason) VALUES (?, 'abgt', ?, ?, 'manual')",
                        (f"2026-10-{n % 28 + 1:02d}T10:00:00Z", f"v{n}", f"Many {n}"))
     first = c.get("/events").text
-    assert "Page 1 of" in first and first.count('class="card item"') == 50 and "Older →" in first
+    assert "Page 1 of" in first and first.count('class="li"') == 50 and "Older →" in first
     last = c.get("/events?page=999").text
     assert "No events" in last or "Page" in last
 

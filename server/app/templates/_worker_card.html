@@ -1,0 +1,38 @@
+{# One worker card. Used on the dashboard and the workers list, and pushed over the WebSocket: no forms in here. #}
+{% set w = c.row %}{% set d = c.device %}{% set act = c.activity %}
+<article class="card w s-{{ c.tone if c.tone != 'neutral' else '' }}" data-k="w{{ w.id }}">
+  <div class="head">
+    <a class="name" href="/workers/{{ w.id }}">{{ w.name }}</a><span class="muted small">Tier {{ w.tier }}</span>
+    <span class="sp"></span>
+    <span class="pill {{ {'crit': 'crit', 'warn': 'warn', 'ok': 'ok'}.get(c.tone, '') }}">{{ c.label }}</span>
+  </div>
+  {% if c.problem %}<div class="alert {{ 'warn' if c.problem[1] == 'warn' else '' }}">{{ c.problem[0] }}</div>{% endif %}
+  {% for line in c.warnings %}<div class="alert warn">{{ line }}</div>{% endfor %}
+  {% if act.current and c.state != 'offline' %}
+    {% set t = act.current %}
+    <div class="taskbox">
+      <div>{{ '🔎 Scan' if t.type == 'scan' else '⬇ Download' }} <a href="/tasks/{{ t.id }}">{{ t.podcast_name }}{% if t.type == 'download' %} · {{ t.title or t.video_id }}{% endif %}</a></div>
+      {% if t.progress %}<div class="muted small">{{ t.progress }}{% if t.since %} · since {{ t.since | until }}{% endif %}</div>{% endif %}
+      {% if c.percent is not none %}<progress class="bar" max="100" value="{{ c.percent }}" aria-label="Progress">{{ c.percent }}%</progress>{% endif %}
+    </div>
+  {% elif act.current %}
+    <div class="taskbox muted">Holds task <a href="/tasks/{{ act.current.id }}">#{{ act.current.id }}</a>; it returns when the lease expires.</div>
+  {% elif c.state in ('idle', 'outdated', 'blocked') %}
+    <div class="taskbox muted">Waits for tasks{% if act.last %} · last: <a href="/tasks/{{ act.last.task_id }}">{{ act.last.type }} {{ act.last.result }}{% if act.last.error_class %} ({{ act.last.error_class }}){% endif %}</a> {{ act.last.podcast_name }}{% if act.last.type == 'download' %} · {{ act.last.title or act.last.video_id }}{% endif %}, {{ act.last.ended_at | until }}{% endif %}</div>
+  {% endif %}
+  <div class="sys">{% if d.os %}{{ d.os }} · {% endif %}{% if d.mem_total_mb %}{{ ((d.mem_total_mb - d.mem_available_mb) / 1024) | round(1) }}/{{ (d.mem_total_mb / 1024) | round(1) }} GB · {% endif %}seen {{ c.seen | seen }}</div>
+  <details class="more" data-k="wd{{ w.id }}">
+    <summary>Details</summary>
+    <dl class="f">
+      {% if d.os or d.kernel or d.arch %}<dt>System</dt><dd>{{ [d.os, d.kernel and ('kernel ' ~ d.kernel), d.arch] | select | join(' · ') }}</dd>{% endif %}
+      {% if d.cpus is defined or d.load1 is defined %}<dt>CPU</dt><dd>{% if d.cpus is defined %}{{ d.cpus | round(1) | string | replace('.0', '') }} core(s){% endif %}{% if d.load1 is defined %} · load {{ d.load1 }}{% endif %}</dd>{% endif %}
+      {% if d.mem_total_mb %}<dt>Memory</dt><dd>{{ d.mem_available_mb | size_mb }} free of {{ d.mem_total_mb | size_mb }}</dd>{% endif %}
+      {% if d.disk_total_mb %}<dt>Disk</dt><dd>{{ d.disk_free_mb | size_mb }} free of {{ d.disk_total_mb | size_mb }}</dd>{% endif %}
+      {% if w.last_ip or d.local_ip %}<dt>Address</dt><dd>{% if w.last_ip %}{{ w.last_ip }} <span class="muted">(seen by the server)</span>{% endif %}{% if d.local_ip and d.local_ip != w.last_ip %}{% if w.last_ip %} · {% endif %}{{ d.local_ip }} <span class="muted">(local)</span>{% endif %}</dd>{% endif %}
+      {% if w.version %}<dt>Worker</dt><dd>{{ w.version }}</dd>{% endif %}
+      {% if c.tools %}<dt>Tools</dt><dd>{% for name, version in c.tools.items() %}{{ name }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      {% if c.rate is not none %}<dt>Success 7 d</dt><dd>{{ c.rate }} %</dd>{% endif %}
+      {% if d.uptime_s is defined %}<dt>Uptime</dt><dd>{{ d.uptime_s | span }}</dd>{% endif %}
+    </dl>
+  </details>
+</article>

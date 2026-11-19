@@ -66,7 +66,7 @@ def test_token_response_is_not_a_redirect(c):
 def test_created_worker_listed_as_never_connected(c):
     create(c)
     page = c.get("/workers").text
-    assert "home" in page and "never connected" in page and "Tier 2" in page and "last seen never" in page
+    assert "home" in page and "Never connected" in page and "Tier 2" in page and "seen never" in page
 
 
 def test_status_shown_online_and_offline(c):
@@ -77,14 +77,14 @@ def test_status_shown_online_and_offline(c):
     workers.record_hello(conn, worker_id, "1.2.3", ["ytdlp"], {"yt-dlp": "2026.1"})
     conn.close()
     page = c.get("/workers").text
-    assert "● online" in page and "version 1.2.3" in page and "Capabilities: ytdlp" in page and "yt-dlp 2026.1" in page
+    assert "○ Idle" in page and "1.2.3" in page and "yt-dlp 2026.1" in page
     conn = connect(c.db)
     conn.execute("UPDATE workers SET last_seen = '2000-01-01T00:00:00Z'")
     conn.close()
     page = c.get("/workers").text
-    assert "● online" not in page and ">offline<" in page
+    assert "○ Idle" not in page and "✖ Offline" in page
     post(c, f"/workers/{worker_id}/deactivate")
-    assert ">inactive<" in c.get("/workers").text and "Activate" in c.get("/workers").text
+    assert "Inactive" in c.get("/workers").text
 
 
 def test_dashboard_shows_workers(c):
@@ -94,7 +94,7 @@ def test_dashboard_shows_workers(c):
     workers.touch(conn, rows(c)[0]["id"])
     conn.close()
     page = c.get("/dashboard").text
-    assert "<strong>1</strong> of 1 online" in page and "home" in page
+    assert "1 of 1 online" in page and "home" in page
 
 
 def test_invalid_input_saves_nothing(c):
@@ -115,7 +115,7 @@ def test_duplicate_name_rejected_together_with_other_errors(c):
 def test_edit_keeps_token_and_updates_fields(c):
     token = token_of(create(c))
     worker_id = rows(c)[0]["id"]
-    assert 'value="home"' in c.get(f"/workers/{worker_id}").text
+    assert 'value="home"' in c.get(f"/workers/{worker_id}/edit").text and "Configuration" in c.get(f"/workers/{worker_id}").text
     r = post(c, f"/workers/{worker_id}", name="renamed", tier="1", active="1", downloads_per_hour="2")
     assert r.headers["location"] == "/workers?msg=updated"
     row = rows(c)[0]
@@ -263,7 +263,9 @@ def test_the_workers_page_flags_a_different_build_and_an_old_yt_dlp(tmp_path, mo
         workers.record_hello(conn, wid, "v1.0.0", ["scan"], {"yt-dlp": "2025.01.02"})
         wid2, _ = workers.create(conn, {"name": "fresh", "tier": 1, "active": 1, "pause_min_s": None, "pause_max_s": None, "downloads_per_hour": None})
         workers.record_hello(conn, wid2, "v2.0.0", ["scan"], {"yt-dlp": "2026.10.26"})
+        workers.touch(conn, wid)
+        workers.touch(conn, wid2)
         conn.close()
         page = c.get("/workers").text
-    assert page.count("version differs") == 1 and "the server runs v2.0.0" in page
+    assert page.count("differs from the server (v2.0.0)") == 1
     assert page.count("days old") == 1

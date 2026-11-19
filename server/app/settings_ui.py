@@ -10,7 +10,7 @@ from .web import Session, db, env_defaults, protected, redirect, render, require
 
 
 def _page(request: Request, session: Session, values: dict, errors: dict, *, secrets_set: dict,
-          flash: str | None = None, status_code: int = 200, notice_error: str | None = None):
+          flash: str | None = None, start_tab: str | None = None, status_code: int = 200, notice_error: str | None = None):
     with db(request) as conn:
         link = dict(conn.execute("SELECT key, value FROM settings WHERE key IN "
                                  "('telegram_link_code', 'telegram_bot_username')").fetchall())
@@ -18,7 +18,7 @@ def _page(request: Request, session: Session, values: dict, errors: dict, *, sec
                 if link.get("telegram_link_code") and link.get("telegram_bot_username") else None)
     return render(request, "settings.html", session, link_url=link_url, bot_name=link.get("telegram_bot_username"), status_code=status_code, active="settings",
                   title="Settings", groups=settings.groups(), v=values, errors=errors,
-                  secrets_set=secrets_set, flash=flash, notice_error=notice_error)
+                  secrets_set=secrets_set, flash=flash, notice_error=notice_error, start_tab=start_tab)
 
 
 def _display(values: dict) -> dict:
@@ -60,8 +60,8 @@ def telegram_test(request: Request, session: Session = Depends(require_session))
                               request.app.state.telegram_transport)
     except telegram.TelegramError as exc:
         return _page(request, session, _display(values), {}, secrets_set=secrets_set, status_code=502,
-                     notice_error=f"The test message could not be sent: {exc}")
-    return _page(request, session, _display(values), {}, secrets_set=secrets_set, flash="Test message sent.")
+                     notice_error=f"The test message could not be sent: {exc}", start_tab="telegram")
+    return _page(request, session, _display(values), {}, secrets_set=secrets_set, flash="Test message sent.", start_tab="telegram")
 
 
 def _again(request, session, *, flash=None, error=None, status_code=200):
@@ -69,7 +69,7 @@ def _again(request, session, *, flash=None, error=None, status_code=200):
         values = settings.get_all(conn, env_defaults(request))
     return _page(request, session, _display(values), {},
                  secrets_set={k: bool(values[k]) for k, f in settings.BY_KEY.items() if f.kind == "secret"},
-                 flash=flash, notice_error=error, status_code=status_code)
+                 flash=flash, notice_error=error, status_code=status_code, start_tab="telegram")
 
 
 @protected.post("/settings/telegram-link", response_class=HTMLResponse, include_in_schema=False)

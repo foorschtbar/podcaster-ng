@@ -1,0 +1,15 @@
+{# Filter chips as links. options: list of (value, label, count or None); '' is "All". #}
+{% macro chips(base, params, key, options, label) -%}
+<nav class="chips" aria-label="{{ label }}">
+  {% for value, text, n in options %}<a class="chip" href="{{ chip_url(base, params, key, value) }}" aria-current="{{ 'true' if (params.get(key) or '') == value else 'false' }}">{{ text }}{% if n is not none %}<b>{{ n }}</b>{% endif %}</a>{% endfor %}
+</nav>
+{%- endmacro %}
+{% macro pager(base, query, page, page_count, total, noun) -%}
+{% if page_count > 1 %}
+<div class="pager">
+  {% if page > 1 %}<a class="btn sec" href="{{ base }}?{{ query }}{{ '&' if query }}page={{ page - 1 }}">← Newer</a>{% else %}<span></span>{% endif %}
+  <span class="muted small">Page {{ page }} of {{ page_count }} ({{ total }} {{ noun }})</span>
+  {% if page < page_count %}<a class="btn sec" href="{{ base }}?{{ query }}{{ '&' if query }}page={{ page + 1 }}">Older →</a>{% else %}<span></span>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}

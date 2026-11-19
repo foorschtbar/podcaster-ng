@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from app import queue
+from app import queue, workers
 from app.db import connect
 
 from helpers import csrf_of, do_login, make_client
@@ -44,7 +44,7 @@ def seed(c):
 
 def test_empty_list(c):
     r = c.get("/tasks")
-    assert r.status_code == 200 and "No tasks." in r.text and "0 pending" in r.text
+    assert r.status_code == 200 and "No tasks." in r.text and "Pending<b>0</b>" in r.text
 
 
 def test_list_filters(c):
@@ -61,7 +61,7 @@ def test_list_filters(c):
     assert f"#{d1} " in both and f"#{scan} " in both and f"#{d2} " not in both
     assert "No tasks match the filter" in c.get("/tasks?state=done").text
     # selected values stay selected
-    assert '<option value="closed" selected>' in only and '<option value="asot" selected>' in by_podcast
+    assert 'href="/tasks?state=closed" aria-current="true"' in only and '<option value="asot" selected>' in by_podcast
 
 
 @pytest.mark.parametrize("query", ["state=bogus", "podcast=../etc", "type=<script>", "page=-3", "page=99999", "state[]=x", "podcast=a%00b"])
@@ -74,9 +74,9 @@ def test_bad_filter_values_are_ignored_not_errors(c, query):
 def test_pagination(c):
     q(c, lambda x: [add_download(x, "abgt", f"v{i}") for i in range(120)])
     first = c.get("/tasks").text
-    assert "Page 1 of 3" in first and first.count('class="card item"') == 50 and "Older →" in first and "Newer" not in first
+    assert "Page 1 of 3" in first and first.count('class="li"') == 50 and "Older →" in first and "Newer" not in first
     last = c.get("/tasks?page=3").text
-    assert last.count('class="card item"') == 20 and "← Newer" in last and "Older →" not in last
+    assert last.count('class="li"') == 20 and "← Newer" in last and "Older →" not in last
     assert "state=pending&amp;page=2" in c.get("/tasks?state=pending").text
 
 
@@ -160,7 +160,7 @@ def test_podcast_list_has_scan_button(c):
 
 def test_dashboard_queue_card(c):
     page = c.get("/dashboard").text
-    assert "<h2 id=\"q-h\">Queue</h2>" in page and "0 pending" in page and "No errors so far." in page
+    assert "Queue</h2>" in page and 'href="/tasks?state=pending"><span class="t">Pending</span><span class="pill">0<' in page and "No errors so far." in page
     conn = connect(c.db)
     w = add_worker(conn)
     tid = queue.create_scan(conn, "abgt", NOW)
@@ -169,7 +169,7 @@ def test_dashboard_queue_card(c):
     queue.fail(conn, tid, w["id"], "network", "Temporary failure in name resolution", now=NOW)
     conn.close()
     page = c.get("/dashboard").text
-    assert "2 pending" in page and "1 downloads open" in page and "network" in page and "Temporary failure" in page
+    assert 'href="/tasks?state=pending"><span class="t">Pending</span><span class="pill">2<' in page and "1 downloads open" in page and "network" in page and "Temporary failure" in page
 
 
 def test_tasks_require_login_and_csrf(tmp_path):
@@ -241,5 +241,8 @@ def test_the_workers_page_shows_a_paused_download_state(c):
     conn.execute("UPDATE workers SET download_blocked_until = ? WHERE id = ?",
                  (queue.ts(queue.utcnow() + timedelta(minutes=30)), w["id"]))
     conn.close()
+    conn = connect(c.db)
+    workers.touch(conn, w["id"])
+    conn.close()
     page = c.get("/workers").text
-    assert "downloads paused" in page and "scans continue" in page
+    assert "downloads paused" in page and "scans continue" in page and "Paused (bot_check)" in page

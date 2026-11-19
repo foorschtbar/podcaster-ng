@@ -1,0 +1,13 @@
+{# Icons (stroke only, inherit the text colour) and the badge shown on the Workers entry. #}
+{% macro icon(name) -%}
+<svg viewBox="0 0 24 24" aria-hidden="true">{% if name == 'dashboard' %}<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>
+{%- elif name == 'podcasts' %}<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>
+{%- elif name == 'episodes' %}<path d="M4 6h16M4 12h16M4 18h10"/>
+{%- elif name == 'workers' %}<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>
+{%- elif name == 'tasks' %}<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>
+{%- elif name == 'events' %}<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>
+{%- elif name == 'settings' %}<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>
+{%- elif name == 'more' %}<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>
+{%- elif name == 'logout' %}<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>{% endif %}</svg>
+{%- endmacro %}
+{% macro badge(count) -%}{% if count %}<span class="cnt" aria-label="{{ count }} workers need attention">{{ count }}</span>{% endif %}{%- endmacro %}

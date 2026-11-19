@@ -119,7 +119,7 @@ def test_full_lifecycle(c, tmp_path):
     r = post(c, "/podcasts", **valid())
     assert (r.status_code, r.headers["location"]) == (303, "/podcasts?msg=created")
     page = c.get("/podcasts?msg=created").text
-    assert "Podcast created." in page and "ABGT" in page and "active" in page and "scan every 60 min" in page
+    assert "Podcast created." in page and "ABGT" in page and "active" in page and "every 60 min" in page
 
     # edit: the slug is shown but cannot be changed, even by a forged field
     edit = c.get("/podcasts/abgt").text
@@ -128,7 +128,7 @@ def test_full_lifecycle(c, tmp_path):
     assert r.headers["location"] == "/podcasts?msg=updated"
     assert c.get("/podcasts/hacked").status_code == 404
     page = c.get("/podcasts").text
-    assert "ABGT Renamed" in page and "scan every 30 min" in page
+    assert "ABGT Renamed" in page and "every 30 min" in page
 
     # pause / resume
     assert post(c, "/podcasts/abgt/pause").headers["location"] == "/podcasts?msg=paused"
@@ -192,7 +192,7 @@ def test_user_input_is_escaped(c):
 def test_settings_defaults_shown_and_inherited(c):
     post(c, "/settings", **settings_form(scan_interval_min="15"))
     post(c, "/podcasts", **valid())
-    assert "scan every 15 min" in c.get("/podcasts").text  # empty interval follows the setting
+    assert "every 15 min" in c.get("/podcasts").text  # empty interval follows the setting
 
 
 def test_unknown_podcast_is_404(c):

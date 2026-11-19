@@ -1,0 +1,9 @@
+{# Queue card (live topic "queue"). #}
+<h2>Queue</h2>
+<div class="list">
+  <a class="li" href="/tasks?state=pending"><span class="t">Pending</span><span class="pill">{{ queue.pending }}</span></a>
+  <a class="li" href="/tasks?state=claimed"><span class="t">Running</span><span class="pill {{ 'ok' if queue.claimed }}">{{ queue.claimed }}</span></a>
+  <a class="li" href="/tasks?state=paused"><span class="t">Paused</span><span class="pill {{ 'warn' if queue.paused }}">{{ queue.paused }}</span></a>
+</div>
+<p class="small muted queue-foot">{{ queue.open_downloads }} downloads open · {{ done_14_total }} tasks done in 14 days</p>
+{{ done_spark }}

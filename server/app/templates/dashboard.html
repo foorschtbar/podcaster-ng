@@ -2,58 +2,47 @@
 {% block title %}Dashboard – PodcasterNG{% endblock %}
 {% block head %}<script src="/static/dashboard.js" defer></script>{% endblock %}
 {% block content %}
-  <h1>Dashboard</h1>
+  <div class="head"><h1>Dashboard</h1></div>
 
-  <section aria-label="Key figures" class="tiles">
-    <div class="tile"><div class="tile-label">Downloads, last {{ days }} days</div><div class="tile-value">{{ '{:,}'.format(totals.file) }}</div></div>
-    <div class="tile"><div class="tile-label">Feed requests, last {{ days }} days</div><div class="tile-value">{{ '{:,}'.format(totals.feed) }}</div></div>
-    <div class="tile"><div class="tile-label">Transferred, last {{ days }} days</div><div class="tile-value">{{ totals.bytes | human_size }}</div></div>
-    <div class="tile"><div class="tile-label">Episodes</div><div class="tile-value">{{ '{:,}'.format(storage.total_episodes) }}</div>
-      <div class="tile-note">{{ storage.total_size | human_size }} of audio</div></div>
-  </section>
+  <div data-live="banner">{% include "_banner.html" %}</div>
 
-  <section class="card" aria-labelledby="disk-h">
-    <h2 id="disk-h">Disk space</h2>
-    {% if storage.disk %}
-      {{ meter(disk_used_fraction) }}
-      <p class="small">
-        <strong>{{ storage.disk.free | human_size }}</strong> free of {{ storage.disk.total | human_size }}
-        ({{ (disk_used_fraction * 100) | round | int }}% used)
-        {% if disk_used_fraction >= 0.95 %}<span class="status critical">✖ Critically low</span>
-        {% elif disk_used_fraction >= 0.85 %}<span class="status warn">⚠ Running low</span>{% endif %}
-      </p>
-    {% else %}
-      <p class="muted">Disk usage is not available.</p>
-    {% endif %}
-  </section>
+  <section aria-label="Workers" data-live="workers" data-q="view=dash">{% include "_workers_section.html" %}</section>
+
+  <div data-live="kpi" data-q="metric={{ metric }}" class="stack">{% include "_kpis.html" %}</div>
 
   <div class="grid2">
-    <section class="card chart" aria-labelledby="dl-h">
-      <h2 id="dl-h">Downloads per day</h2>
-      <p class="small muted">Last {{ days }} days{% if peak %} · peak {{ '{:,}'.format(peak.file) }} on {{ peak.day.strftime('%-d %b') }}{% endif %}</p>
-      <div class="plot">{{ files_chart }}<div class="tip" role="status" hidden></div></div>
+    <section class="card" data-live="queue" aria-label="Queue">{% include "_queue_card.html" %}</section>
+    <section class="card" data-live="errors" aria-label="Latest errors">{% include "_errors_card.html" %}</section>
+  </div>
+
+  <div class="grid2">
+    <section class="card" aria-labelledby="top-h">
+      <h2 id="top-h">Top episodes, {{ days }} days</h2>
+      {% if top_episodes %}
+        <ol class="rank">
+        {% for e in top_episodes %}
+          <li>
+            <div class="rank-head"><span class="rank-name">{{ e.title }} <span class="muted small">{{ e.podcast_name }}</span></span><span class="rank-val">{{ '{:,}'.format(e.count) }}</span></div>
+            {{ rank_bar(e.count / top_max) }}
+          </li>
+        {% endfor %}
+        </ol>
+      {% else %}<p class="muted">No downloads in the last {{ days }} days.</p>{% endif %}
     </section>
-    <section class="card chart" aria-labelledby="fd-h">
-      <h2 id="fd-h">Feed requests per day</h2>
-      <p class="small muted">Last {{ days }} days</p>
-      <div class="plot">{{ feeds_chart }}<div class="tip" role="status" hidden></div></div>
+    <section class="card" aria-labelledby="stor-h">
+      <h2 id="stor-h">Storage per podcast</h2>
+      {% if storage.podcasts %}
+        <ol class="rank">
+        {% for p in storage.podcasts %}
+          <li>
+            <div class="rank-head"><span class="rank-name">{{ p.name }} <span class="muted small">{{ p.episodes }} episodes</span></span><span class="rank-val">{{ p.size | human_size }}</span></div>
+            {{ rank_bar(p.size / storage_max) }}
+          </li>
+        {% endfor %}
+        </ol>
+      {% else %}<p class="muted">No podcasts yet.</p>{% endif %}
     </section>
   </div>
-  <p class="small muted">Days are UTC. A download is counted once per file request (a range request starting at the beginning counts, later ranges only add their bytes). Artwork and chapter files are not counted.</p>
-
-  <section class="card" aria-labelledby="top-h">
-    <h2 id="top-h">Top episodes</h2>
-    {% if top_episodes %}
-      <ol class="rank">
-      {% for e in top_episodes %}
-        <li>
-          <div class="rank-head"><span class="rank-name">{{ e.title }} <span class="muted small">{{ e.podcast_name }}</span></span><span class="rank-val">{{ '{:,}'.format(e.count) }}</span></div>
-          {{ rank_bar(e.count / top_max) }}
-        </li>
-      {% endfor %}
-      </ol>
-    {% else %}<p class="muted">No downloads in the last {{ days }} days.</p>{% endif %}
-  </section>
 
   <div class="grid2">
     {% for title, data in (('Downloads by app', apps_files), ('Feed requests by app', apps_feeds)) %}
@@ -73,92 +62,49 @@
     {% endfor %}
   </div>
 
-  <section class="card" aria-labelledby="stor-h">
-    <h2 id="stor-h">Storage per podcast</h2>
-    {% if storage.podcasts %}
-      <ol class="rank">
-      {% for p in storage.podcasts %}
-        <li>
-          <div class="rank-head"><span class="rank-name">{{ p.name }} <span class="muted small">{{ p.episodes }} episodes</span></span><span class="rank-val">{{ p.size | human_size }}</span></div>
-          {{ rank_bar(p.size / storage_max) }}
-        </li>
-      {% endfor %}
-      </ol>
-    {% else %}<p class="muted">No podcasts yet.</p>{% endif %}
-  </section>
+  <p class="small muted">Days are UTC. A download is counted once per file request (a range request starting at the beginning counts, later ranges only add their bytes). Artwork and chapter files are not counted.</p>
 
-  <section class="card" aria-labelledby="wk-h">
-    <h2 id="wk-h">Workers</h2>
-    {% if workers %}
-      <p class="small"><strong>{{ workers_online }}</strong> of {{ workers | length }} online</p>
-      <ul class="plain">
-      {% for w in workers %}
-        <li><a href="/workers/{{ w.row.id }}">{{ w.row.name }}</a>
-          <span class="badge {{ 'on' if w.status == 'online' else 'off' }}">{{ {'online': '● online', 'offline': 'offline', 'never': 'never connected', 'inactive': 'inactive'}[w.status] }}</span>
-          <span class="muted small">tier {{ w.row.tier }} · seen {{ w.seen | ago }}</span></li>
-      {% endfor %}
-      </ul>
-    {% else %}<p class="muted">No workers yet. <a href="/workers/new">Create one</a>.</p>{% endif %}
-  </section>
-
-  <section class="card" aria-labelledby="q-h">
-    <h2 id="q-h">Queue</h2>
-    <p class="small"><a href="/tasks?state=pending">{{ queue.pending }} pending</a> · <a href="/tasks?state=claimed">{{ queue.claimed }} running</a> ·
-      <a href="/tasks?state=paused">{{ queue.paused }} paused</a> · {{ queue.open_downloads }} downloads open</p>
-    {% if recent_errors %}
-      <h3 class="small">Latest errors</h3>
-      <ul class="plain small">
-      {% for e in recent_errors %}
-        <li><a href="/tasks/{{ e.task_id }}">#{{ e.task_id }} {{ e.type }}</a> <span class="badge off">{{ e.error_class or e.result }}</span>
-          <span class="muted">{{ e.worker_name }} · {{ e.ended_at | until }}</span>{% if e.error_text %}<div class="muted">{{ e.error_text }}</div>{% endif %}</li>
-      {% endfor %}
-      </ul>
-    {% else %}<p class="muted small">No errors so far.</p>{% endif %}
-  </section>
-
-  <div class="grid2">
-    <section class="card" aria-labelledby="rate-h">
-      <h2 id="rate-h">Download attempts per worker</h2>
-      <p class="small muted">Last 7 days. Premieres that were rescheduled are not counted.</p>
-      {% if attempt_stats.workers %}
-      <div class="table-scroll"><table>
-        <thead><tr><th scope="col">Worker</th><th scope="col">Succeeded</th><th scope="col">Failed</th><th scope="col">Success rate</th></tr></thead>
-        <tbody>{% for w in attempt_stats.workers %}
-          <tr><th scope="row">{{ w.name or 'deleted worker' }}</th><td>{{ w.ok }}</td><td>{{ w.failed }}</td><td>{{ (w.rate ~ ' %') if w.rate is not none else '–' }}</td></tr>
-        {% endfor %}</tbody>
-      </table></div>
-      {% else %}<p class="muted">No download attempts yet.</p>{% endif %}
-    </section>
-    <section class="card chart" aria-labelledby="bot-h">
-      <h2 id="bot-h"><code>bot_check</code> failures per day</h2>
-      <p class="small muted">Last 14 days · {{ attempt_stats.bot_total }} in total{% if attempt_stats.bot_peak %} · peak {{ attempt_stats.bot_peak }}{% endif %}</p>
-      <div class="plot">{{ attempt_stats.bot_chart }}<div class="tip" role="status" hidden></div></div>
-    </section>
-  </div>
-
-  <section class="card" aria-labelledby="msg-h">
-    <h2 id="msg-h">Telegram messages</h2>
-    {% if messages %}
-    <ul class="plain small">
-    {% for m in messages %}
-      <li><span class="badge {{ 'on' if m.status == 'sent' else 'off' }}">{{ m.status }}</span> {{ m.kind }} · {{ m.created_at | until }}
-        {% if m.last_error and m.status != 'sent' %}<div class="muted">{{ m.last_error }}</div>{% endif %}</li>
-    {% endfor %}
-    </ul>
-    {% else %}<p class="muted">None yet. Messages are sent when a task is paused or a worker goes offline.</p>{% endif %}
-  </section>
-
-  <details class="card table-view">
-    <summary>Table view: daily figures</summary>
-    <div class="table-scroll">
-    <table>
-      <thead><tr><th scope="col">Day</th><th scope="col">Downloads</th><th scope="col">Feed requests</th><th scope="col">Transferred</th></tr></thead>
-      <tbody>
-      {% for r in series | reverse %}
-        <tr><th scope="row">{{ r.day.isoformat() }}</th><td>{{ '{:,}'.format(r.file) }}</td><td>{{ '{:,}'.format(r.feed) }}</td><td>{{ r.bytes | human_size }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+  <div class="card">
+    <div class="stack">
+      <section aria-labelledby="msg-h">
+        <h2 id="msg-h">Telegram messages</h2>
+        {% if messages %}
+        <ul class="plain small">
+        {% for m in messages %}
+          <li><span class="pill {{ 'ok' if m.status == 'sent' }}">{{ m.status }}</span> {{ m.kind }} · {{ m.created_at | until }}
+            {% if m.last_error and m.status != 'sent' %}<div class="muted">{{ m.last_error }}</div>{% endif %}</li>
+        {% endfor %}
+        </ul>
+        {% else %}<p class="muted small">None yet. Messages are sent when a task is paused or a worker goes offline.</p>{% endif %}
+      </section>
+      <section class="chart" aria-labelledby="bot-h">
+        <h2 id="bot-h"><code>bot_check</code> failures per day</h2>
+        <p class="small muted">Last 14 days · {{ attempt_stats.bot_total }} in total{% if attempt_stats.bot_peak %} · peak {{ attempt_stats.bot_peak }}{% endif %}</p>
+        <div class="plot">{{ attempt_stats.bot_chart }}<div class="tip" role="status" hidden></div></div>
+      </section>
+      <section aria-labelledby="rate-h">
+        <h2 id="rate-h">Download attempts per worker, 7 days</h2>
+        <p class="small muted">Premieres that were rescheduled are not counted.</p>
+        {% if attempt_stats.workers %}
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Worker</th><th scope="col">Succeeded</th><th scope="col">Failed</th><th scope="col">Success rate</th></tr></thead>
+          <tbody>{% for w in attempt_stats.workers %}
+            <tr><th scope="row">{{ w.name or 'deleted worker' }}</th><td>{{ w.ok }}</td><td>{{ w.failed }}</td><td>{{ (w.rate ~ ' %') if w.rate is not none else '–' }}</td></tr>
+          {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="muted">No download attempts yet.</p>{% endif %}
+      </section>
+      <section aria-labelledby="tv-h">
+        <h2 id="tv-h">Table view: daily figures</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Day</th><th scope="col">Downloads</th><th scope="col">Feed requests</th><th scope="col">Transferred</th></tr></thead>
+          <tbody>
+          {% for r in series | reverse %}
+            <tr><th scope="row">{{ r.day.isoformat() }}</th><td>{{ '{:,}'.format(r.file) }}</td><td>{{ '{:,}'.format(r.feed) }}</td><td>{{ r.bytes | human_size }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+      </section>
     </div>
-  </details>
+  </div>
 {% endblock %}

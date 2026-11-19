@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
@@ -15,21 +15,43 @@
   <script src="/static/htmx.min.js" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body{% if session %} hx-headers='{"X-CSRF-Token": "{{ session.csrf }}"}'{% endif %}>
+{% from "_nav.html" import icon, badge %}
+<body class="{{ 'has-nav' if session else 'public' }}"{% if session %} hx-headers='{"X-CSRF-Token": "{{ session.csrf }}"}'{% endif %}>
 {% if session %}
+  {% set more_pages = ('episodes', 'events', 'settings') %}
   <header class="top">
-    <a class="brand" href="/dashboard"><img src="/static/logo.svg" alt="" width="28" height="28"><strong>PodcasterNG</strong></a>
-    <form method="post" action="/logout">
-      <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
-      <button type="submit" class="link">Log out</button>
-    </form>
+    <a class="brand" href="/dashboard"><img src="/static/logo.svg" alt="" width="28" height="28"><span>PodcasterNG</span></a>
+    <span class="sp"></span>
+    <span class="live" id="live-indicator" role="status" hidden><i></i><span>Live</span></span>
   </header>
   <main>{% block content %}{% endblock %}</main>
-  <nav class="tabs" aria-label="Main">
+  <nav class="side" aria-label="Main">
+    <a class="brand" href="/dashboard"><img src="/static/logo.svg" alt="" width="28" height="28"><span>PodcasterNG</span></a>
     {% for slug, label in pages %}
-      <a href="/{{ slug }}"{% if slug == active %} aria-current="page"{% endif %}>{{ label }}</a>
+      <a href="/{{ slug }}"{% if slug == active %} aria-current="page"{% endif %}>{{ icon(slug) }}<span>{{ label }}</span>{% if slug == 'workers' %}<span data-live="nav">{{ badge(problems) }}</span>{% endif %}</a>
     {% endfor %}
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
+      <button type="submit" class="nv">{{ icon('logout') }}<span>Log out</span></button>
+    </form>
   </nav>
+  <nav class="tabs" aria-label="Main">
+    {% for slug in ('dashboard', 'podcasts', 'workers', 'tasks') %}
+      <a href="/{{ slug }}"{% if slug == active %} aria-current="page"{% endif %}>{{ icon(slug) }}<span>{{ dict(pages)[slug] }}</span>{% if slug == 'workers' %}<span data-live="nav">{{ badge(problems) }}</span>{% endif %}</a>
+    {% endfor %}
+    <a href="#more"{% if active in more_pages %} aria-current="page"{% endif %}>{{ icon('more') }}<span>More</span></a>
+  </nav>
+  <div class="sheet" id="more">
+    <a class="close" href="#" aria-label="Close menu"></a>
+    <div role="dialog" aria-label="More">
+      <div class="grab"></div>
+      {% for slug in more_pages %}<a href="/{{ slug }}">{{ icon(slug) }}<span>{{ dict(pages)[slug] }}</span></a>{% endfor %}
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
+        <button type="submit">{{ icon('logout') }}<span>Log out</span></button>
+      </form>
+    </div>
+  </div>
 {% else %}
   <main class="narrow">{% block public %}{% endblock %}</main>
 {% endif %}

@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "_chips.html" import chips %}
 {% block title %}Workers – PodcasterNG{% endblock %}
 {% block content %}
-  <h1>Workers</h1>
+  <div class="head"><h1>Workers</h1><span class="sp"></span><a class="btn" href="/workers/new">+ New</a></div>
   {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
-  <p><a class="btn" href="/workers/new">New worker</a></p>
-  <p class="small muted">A worker is online if it was seen within the last {{ online_seconds }} seconds. Tier 1 is tried first.</p>
-  {% include "_worker_cards.html" %}
+  {% set params = {'show': show} %}
+  {{ chips('/workers', params, 'show', [('', 'All', counts['']), ('problems', 'Problems', counts.problems), ('working', 'Working', counts.working), ('idle', 'Idle', counts.idle)], 'Show') }}
+  <p class="small muted">A worker is online if it was seen within the last {{ online_seconds }} seconds. Tier 1 is tried first. Problems come first.</p>
+  <div data-live="workers" data-q="{{ 'show=' ~ show if show }}">{% include "_worker_grid.html" %}</div>
 {% endblock %}

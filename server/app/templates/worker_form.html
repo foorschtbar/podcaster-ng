@@ -2,7 +2,8 @@
 {% from "_forms.html" import field %}
 {% block title %}{{ title }} – PodcasterNG{% endblock %}
 {% block content %}
-  <h1>{{ title }}</h1>
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/workers">Workers</a> › {% if not creating %}<a href="/workers/{{ worker.id }}">{{ worker.name }}</a> › {% endif %}<span>{{ 'New' if creating else 'Edit' }}</span></nav>
+  <div class="head"><h1>{{ title }}</h1></div>
   {% if errors %}<p class="error" role="alert">Please fix the marked fields. Nothing was saved.</p>{% endif %}
   <form method="post" action="{{ '/workers' if creating else '/workers/' ~ worker.id }}" class="card">
     <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
@@ -16,13 +17,17 @@
     {{ field('pause_max_s', 'Pause between videos, max (seconds)', v.pause_max_s, errors.pause_max_s, 'Default: ' ~ defaults.pause_max_s, numeric=True) }}
     {{ field('downloads_per_hour', 'Downloads per hour', v.downloads_per_hour, errors.downloads_per_hour, 'Default: ' ~ defaults.downloads_per_hour, numeric=True) }}
 
-    <button type="submit">{{ 'Create worker' if creating else 'Save' }}</button>
+    <div class="savebar">
+      <a class="btn sec" href="{{ '/workers' if creating else '/workers/' ~ worker.id }}">Cancel</a>
+      <button type="submit">{{ 'Create worker' if creating else 'Save' }}</button>
+    </div>
   </form>
-  <p class="actions">
-    <a class="btn secondary" href="/workers">Cancel</a>
-    {% if not creating %}
-      <a class="btn secondary" href="/workers/{{ worker.id }}/regenerate">Regenerate token…</a>
-      <a class="btn danger" href="/workers/{{ worker.id }}/delete">Delete…</a>
-    {% endif %}
-  </p>
+  {% if not creating %}
+  <section class="card"><h2>Danger zone</h2>
+    <div class="acts">
+      <a class="btn sec" href="/workers/{{ worker.id }}/regenerate">Regenerate token…</a>
+      <a class="btn dng" href="/workers/{{ worker.id }}/delete">Delete…</a>
+    </div>
+  </section>
+  {% endif %}
 {% endblock %}

@@ -2,6 +2,15 @@
 // All text is inserted with textContent; the page works without this script (table view below the charts).
 (function () {
   function init(svg) {
+    if (svg.pnInit) return;
+    svg.pnInit = true;
+    // Keep the axis labels at the page's text size: the SVG is scaled to its container, the text must not be.
+    function scaleText() {
+      var w = svg.getBoundingClientRect().width, vw = +svg.getAttribute("data-view-width");
+      if (w > 0 && vw) svg.style.setProperty("--s", (vw / w).toFixed(3));
+    }
+    scaleText();
+    if (window.ResizeObserver) new ResizeObserver(scaleText).observe(svg); else window.addEventListener("resize", scaleText);
     var data = JSON.parse(svg.getAttribute("data-points"));
     var unit = svg.getAttribute("data-unit");
     var left = +svg.getAttribute("data-left");
@@ -61,5 +70,6 @@
     });
     document.addEventListener("pointerdown", function (ev) { if (!wrap.contains(ev.target)) hide(); });
   }
-  document.querySelectorAll("svg.col-chart").forEach(init);
+  window.pnInitCharts = function (root) { (root || document).querySelectorAll("svg.col-chart").forEach(init); };
+  window.pnInitCharts();
 })();

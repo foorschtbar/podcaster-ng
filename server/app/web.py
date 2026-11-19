@@ -29,6 +29,18 @@ def human_size(n) -> str:
 
 templates.env.filters["human_size"] = human_size
 
+
+def chip_url(base: str, params: dict, key: str, value: str | None) -> str:
+    """URL of a filter chip: the current filters with ``key`` set to ``value`` (None or '': removed); paging resets."""
+    from urllib.parse import urlencode
+    merged = {k: v for k, v in params.items() if v and k not in (key, "page")}
+    if value:
+        merged[key] = value
+    return base + ("?" + urlencode(merged) if merged else "")
+
+
+templates.env.globals["chip_url"] = chip_url
+
 COOKIE = "pn_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PAGES = [
@@ -91,9 +103,21 @@ async def csrf_protect(request: Request, session: Session = Depends(require_sess
         raise CsrfError
 
 
+def problem_workers(request: Request) -> int:
+    """Number of workers that need attention (navigation badge); never breaks a page."""
+    from . import __version__, workers  # late: workers must not depend on the web layer
+    try:
+        with db(request) as conn:
+            online = settings.get_all(conn, env_defaults(request))["worker_online_seconds"]
+            return workers.problem_count(conn, online, __version__)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def render(request: Request, name: str, session: Session | None = None, status_code: int = 200, **ctx):
+    problems = problem_workers(request) if session else 0
     return templates.TemplateResponse(
-        request, name, {"session": session, "pages": PAGES, **ctx}, status_code=status_code
+        request, name, {"session": session, "pages": PAGES, "problems": problems, **ctx}, status_code=status_code
     )
 
 

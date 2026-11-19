@@ -1,0 +1,8 @@
+{% set p = summary.problems %}
+{% if not summary.total %}
+<div class="banner warn"><span>⚠ No workers yet: nothing can be downloaded.</span><a href="/workers/new">Create one</a></div>
+{% elif p %}
+<div class="banner {{ summary.worst }}"><span>{{ '✖' if summary.worst == 'crit' else '⚠' }} {{ p | length }} worker{{ 's' if p | length != 1 }} need{{ 's' if p | length == 1 }} attention: {{ p | map(attribute='row.name') | join(', ') }}</span><a href="/workers/{{ p[0].row.id }}">View</a></div>
+{% else %}
+<div class="banner ok"><span>✔ All fine: {{ summary.online }} of {{ summary.total }} worker{{ 's' if summary.total != 1 }} online.</span></div>
+{% endif %}

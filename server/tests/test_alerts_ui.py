@@ -121,16 +121,16 @@ def paused_task(c):
 def test_paused_tasks_are_highlighted_in_the_list(c):
     tid = paused_task(c)
     page = c.get("/tasks").text
-    assert 'class="card item paused"' in page and 'class="badge warn">paused' in page
-    assert "<strong>Paused:</strong> 4 failed attempts from 2 worker(s)" in page
+    assert "⚠ paused" in page
+    assert "Paused: 4 failed attempts from 2 worker(s)" in page
     assert f"#{tid} " in c.get("/tasks?state=paused").text and "No tasks" in c.get("/tasks?state=claimed").text
 
 
 def test_task_details_show_the_escalation_history_and_the_pause(c):
     tid = paused_task(c)
     page = c.get(f"/tasks/{tid}").text
-    assert "Escalation history" in page and "now visible to tier 2" in page and "a tier 1 worker failed it (bot_check)" in page
-    assert ">paused<" in page and "4 failed attempts from 2 worker(s)" in page and "reopens" in page
+    assert "Escalations" in page and "now visible to tier 2" in page and "a tier 1 worker failed it (bot_check)" in page
+    assert "⚠ paused" in page and "4 failed attempts from 2 worker(s)" in page and "reopens" in page
     assert "Release (reopen)" in page and "Close" in page and "visible to workers up to tier 2" in page
     assert page.count("not a bot") >= 4                                                         # every attempt with its error
 
@@ -140,7 +140,7 @@ def test_release_on_the_details_page_reopens_the_task(c):
     r = post(c, f"/tasks/{tid}/release")
     assert (r.status_code, r.headers["location"]) == (303, f"/tasks/{tid}?msg=released")
     page = c.get(f"/tasks/{tid}").text
-    assert ">pending<" in page and "reopened" in page and "released manually" in page and "Escalation history" in page
+    assert ">pending<" in page and "reopened" in page and "released manually" in page and "Escalations" in page
     assert "visible to workers up to tier 1" in page
 
 
@@ -159,18 +159,18 @@ def test_dashboard_shows_attempt_statistics_and_bot_check_rate(c):
     paused_task(c)
     html = c.get("/dashboard").text
     assert "<th scope=\"row\">local</th><td>0</td><td>2</td><td>0 %</td>" in html                  # 0 of 2 succeeded
-    assert "4 in total" in html and html.count('class="col-chart"') == 3
-    assert "1 paused" in html or "paused</a>" in html
+    assert "4 in total" in html and html.count('class="col-chart') == 2
+    assert 'href="/tasks?state=paused"' in html
 
 
 def test_dashboard_lists_the_telegram_messages_and_their_status(c):
     save_telegram(c)
     paused_task(c)
     html = c.get("/dashboard").text
-    assert "task_paused" in html and 'class="badge off">queued' in html
+    assert "task_paused" in html and ">queued<" in html
     from app import notifications
     q(c, lambda conn: notifications.deliver_pending(conn, transport=c.fake.transport))
-    assert 'class="badge on">sent' in c.get("/dashboard").text
+    assert 'class="pill ok">sent' in c.get("/dashboard").text
     q(c, lambda conn: conn.execute("UPDATE notifications SET status = 'queued', last_error = 'Telegram answered 502: Bad Gateway'"))
     assert "Telegram answered 502" in c.get("/dashboard").text
 

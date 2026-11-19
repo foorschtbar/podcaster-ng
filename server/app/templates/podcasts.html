@@ -1,30 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Podcasts – PodcasterNG{% endblock %}
 {% block content %}
-  <h1>Podcasts</h1>
+  <div class="head"><h1>Podcasts</h1><span class="sp"></span><a class="btn" href="/podcasts/new">+ New</a></div>
   {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
-  <p><a class="btn" href="/podcasts/new">New podcast</a></p>
   {% if not podcasts %}<p class="muted">No podcasts yet.</p>{% endif %}
+  <div class="wgrid">
   {% for p in podcasts %}
-  <article class="card item">
-    <div class="item-head">
-      <a href="/podcasts/{{ p.id }}"><strong>{{ p.name }}</strong></a>
-      <span class="badge {{ 'on' if p.active else 'off' }}">{{ 'active' if p.active else 'paused' }}</span>
+  {% set st = stats.get(p.id) %}
+  <article class="card pc">
+    <div class="top2">
+      {% if p['cover_file'] %}<img class="cover" src="/files/{{ p.id }}/{{ p['cover_file'] }}" alt="" width="52" height="52" loading="lazy">
+      {% else %}<span class="cover c{{ p.id | length % 6 }}" aria-hidden="true">{{ p.name[:2] | upper }}</span>{% endif %}
+      <div>
+        <a href="/podcasts/{{ p.id }}"><strong>{{ p.name }}</strong></a>
+        <div class="muted small"><code>{{ p.id }}</code> · every {{ p.scan_interval_min or defaults.scan_interval_min }} min · last {{ p.scan_depth }} videos</div>
+      </div>
+      <span class="pill {{ 'ok' if p.active }}">{{ '● active' if p.active else 'paused' }}</span>
     </div>
-    <div class="muted small"><code>{{ p.id }}</code> · scan every {{ p.scan_interval_min or defaults.scan_interval_min }} min · last {{ p.scan_depth }} videos</div>
-    {% set st = stats.get(p.id) %}
-    <div class="muted small">{% if st %}{{ st.available }} episodes · {{ st.size | human_size }}{% if st.total != st.available %} · {{ st.total - st.available }} hidden/known{% endif %}{% else %}No episodes yet{% endif %} · <a href="/{{ p.id }}.xml">feed</a></div>
-    <div class="actions">
-      <a class="btn secondary" href="/podcasts/{{ p.id }}">Edit</a>
+    <div class="muted small">{% if st %}{{ st.available }} episodes · {{ st.size | human_size }}{% if st.total != st.available %} · {{ st.total - st.available }} hidden/known{% endif %}{% else %}No episodes yet{% endif %} · <a href="/episodes?podcast={{ p.id }}">Episodes</a> · <a href="/{{ p.id }}.xml">Feed</a></div>
+    <div class="acts">
+      <a class="btn sec sm" href="/podcasts/{{ p.id }}">Edit</a>
       <form method="post" action="/podcasts/{{ p.id }}/{{ 'pause' if p.active else 'resume' }}">
         <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
-        <button type="submit" class="secondary">{{ 'Pause' if p.active else 'Resume' }}</button>
+        <button type="submit" class="sec sm">{{ 'Pause' if p.active else 'Resume' }}</button>
       </form>
       <form method="post" action="/podcasts/{{ p.id }}/scan">
         <input type="hidden" name="csrf_token" value="{{ session.csrf }}">
-        <button type="submit" class="secondary">Scan now</button>
+        <button type="submit" class="sec sm">Scan now</button>
       </form>
     </div>
   </article>
   {% endfor %}
+  </div>
 {% endblock %}
