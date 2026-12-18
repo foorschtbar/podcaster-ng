@@ -21,12 +21,13 @@ RULES = [
 _WAIT = re.compile(r"\bin\s+(\d+)\s*(second|minute|hour|day)s?\b", re.I)
 _UNIT = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}
 MARGIN = 300  # start a little after the announced time
+MAX_WAIT = 7 * 86400  # the server rejects (and caps) longer waits
 
 
 def wait_seconds(stderr: str) -> int | None:
     """Seconds until a premiere/live stream starts ("... will begin in 3 hours"), plus a margin; None if unknown."""
     m = _WAIT.search(stderr or "")
-    return int(m.group(1)) * _UNIT[m.group(2).lower()] + MARGIN if m else None
+    return min(int(m.group(1)) * _UNIT[m.group(2).lower()] + MARGIN, MAX_WAIT) if m else None
 
 
 def classify(stderr: str) -> str:
