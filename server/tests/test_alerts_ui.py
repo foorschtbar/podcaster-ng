@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -10,7 +10,7 @@ from app.db import connect
 from app.main import create_app
 
 from helpers import csrf_of, do_login, make_config, settings_form
-from qhelpers import NOW, add_download, add_podcast, add_worker, claim
+from qhelpers import add_download, add_podcast, add_worker, claim
 from tghelpers import CHAT, TOKEN, FakeTelegram
 
 PLAIN_TOKEN_PART = "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"
@@ -106,10 +106,13 @@ def test_test_message_needs_login_and_csrf(tmp_path):
 # --- tasks pages -------------------------------------------------------------------------------------------------------------
 
 def paused_task(c):
+    # relative to the real clock: the dashboard statistics only cover the last 14 days
+    now = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=6)
+
     def make(conn):
         a, b = add_worker(conn, "local", tier=1, pause_min_s=0), add_worker(conn, "home", tier=2, pause_min_s=0)
-        tid = add_download(conn, "abgt", "zPMoD167_14", now=NOW + timedelta(minutes=44), title="Group Therapy 701")
-        t = NOW
+        tid = add_download(conn, "abgt", "zPMoD167_14", now=now + timedelta(minutes=44), title="Group Therapy 701")
+        t = now
         for w in (a, b, a, b):
             t += timedelta(minutes=45)
             claim(conn, w, now=t)
